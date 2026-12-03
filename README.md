@@ -5,7 +5,7 @@
 <h1 align="center">x22</h1>
 
 <p align="center">
-  A minimal music app with a big EQ, IEM tuning and a dithered pastel look.
+  A music player with a 10-band EQ, IEM tuning and a dithered pastel look, for Android and the browser.
 </p>
 
 <p align="center">
@@ -18,14 +18,24 @@
 
 ---
 
-## Features
+## What it does
 
-- Works with YouTube Music and your other music apps
-- 10-band EQ, presets and IEM profiles
-- Home-screen widget
-- Lossless streaming from your homelab (optional)
-- Upload songs to your homelab from your phone
-- Bring your YouTube Music playlists to your homelab
+- 10-band EQ with presets and IEM profiles
+- Controls for YouTube Music and your other music apps, plus a home-screen widget
+- Optional homelab: lossless streaming, uploads from your phone and your YouTube Music playlists
+
+## How it works
+
+<p align="center">
+  <img src="docs/how-it-works.svg" alt="x22 audio chain, control of other music apps on Android, and the optional homelab with Caddy, Navidrome and the uploader" />
+</p>
+
+## Android app
+
+1. Download **x22-android.apk** from the [latest release](https://github.com/byjoelsamuel/x22/releases/latest) and open it. Android will ask you to allow installs from your browser.
+2. *(Homelab only)* Install the mkcert CA on the phone (see [the certificate guide](deploy/certs/README.md)), then connect to `https://192.168.0.100`.
+
+**Widget:** long-press your home screen → *Widgets* → **x22 player**.
 
 ## Set up the homelab (optional)
 
@@ -58,35 +68,12 @@ Go to **Import → Playlists**. x22 recreates the playlist in Navidrome from son
 - **Takeout file**: export *YouTube and YouTube Music* from [Google Takeout](https://takeout.google.com) and pick `music library songs.csv` or a file from `playlists/`.
 - **Playlist link**: needs a free API key. In [Google Cloud Console](https://console.cloud.google.com/apis/library/youtube.googleapis.com), create a project, enable *YouTube Data API v3*, then go to *Credentials → Create API key*. Put it in `deploy/.env` as `YOUTUBE_API_KEY=` and run `docker compose up -d`. The playlist must be public or unlisted.
 
-## Android app
+## Troubleshooting
 
-1. Download **x22-android.apk** from the [latest release](https://github.com/byjoelsamuel/x22/releases/latest) and open it. Android will ask you to allow installs from your browser.
-2. *(Homelab only)* Install the mkcert CA on the phone (step 1 above), then connect to `https://192.168.0.100`.
-
-**Widget:** long-press your home screen → *Widgets* → **x22 player**.
-
-**Publishing a release:** add `.github/releases/vX.Y.Z.md`, then push the tag `vX.Y.Z`. CI builds the signed APK and publishes it. Signing needs four repository secrets, created once:
-
-```bash
-keytool -genkey -v -keystore x22.jks -alias x22 -keyalg RSA -keysize 2048 -validity 10000
-```
-
-```bash
-base64 -w0 x22.jks
-```
-
-| Secret | Value |
-| --- | --- |
-| `X22_KEYSTORE_BASE64` | output of the `base64` command above |
-| `X22_KEYSTORE_PASSWORD` | keystore password |
-| `X22_KEY_ALIAS` | `x22` |
-| `X22_KEY_PASSWORD` | key password |
-
-Build locally with the Android SDK and JDK 21:
-
-```bash
-cd web && npm run android:apk
-```
+- **"Install app" doesn't appear.** The page must be HTTPS with a trusted cert. Check the padlock, and install the mkcert CA on that device.
+- **Dither options are greyed out.** The audio dither needs HTTPS (it runs in an AudioWorklet).
+- **A track won't play on iPhone.** Safari can't decode some formats (e.g. Opus in older iOS, APE, WavPack). Pick a bitrate cap in *Settings → Streaming quality* so Navidrome transcodes.
+- **The Import tab says the uploader isn't reachable.** Run `docker compose ps` and `docker compose logs uploader`.
 
 ## Develop
 
@@ -109,9 +96,30 @@ UPLOADER_URL=http://192.168.0.100:4600
 | `npm run build` | Production build + service worker |
 | `python3 scripts/make-icon.py` | Regenerate the dithered icons (`--android <res>` for Android) |
 
-## Troubleshooting
+<details>
+<summary><b>Publishing a release</b></summary>
 
-- **"Install app" doesn't appear.** The page must be HTTPS with a trusted cert. Check the padlock, and install the mkcert CA on that device.
-- **Dither options are greyed out.** The audio dither needs HTTPS (it runs in an AudioWorklet).
-- **A track won't play on iPhone.** Safari can't decode some formats (e.g. Opus in older iOS, APE, WavPack). Pick a bitrate cap in *Settings → Streaming quality* so Navidrome transcodes.
-- **The Import tab says the uploader isn't reachable.** Run `docker compose ps` and `docker compose logs uploader`.
+Add `.github/releases/vX.Y.Z.md`, then push the tag `vX.Y.Z`. CI builds the signed APK and publishes it. Signing needs four repository secrets, created once:
+
+```bash
+keytool -genkey -v -keystore x22.jks -alias x22 -keyalg RSA -keysize 2048 -validity 10000
+```
+
+```bash
+base64 -w0 x22.jks
+```
+
+| Secret | Value |
+| --- | --- |
+| `X22_KEYSTORE_BASE64` | output of the `base64` command above |
+| `X22_KEYSTORE_PASSWORD` | keystore password |
+| `X22_KEY_ALIAS` | `x22` |
+| `X22_KEY_PASSWORD` | key password |
+
+Build locally with the Android SDK and JDK 21:
+
+```bash
+cd web && npm run android:apk
+```
+
+</details>
