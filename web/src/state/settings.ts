@@ -52,6 +52,8 @@ export interface SettingsState {
   ditherArt: boolean
   /** Experimental: apply the EQ to other apps (Android DynamicsProcessing). */
   eqOtherApps: boolean
+  /** Experimental: run the page up behind the status bar and around the camera cutout. */
+  edgeToEdge: boolean
   /** Check GitHub for a newer x22 once a day (APK). */
   autoUpdateCheck: boolean
   lastUpdateCheck: number | null
@@ -96,6 +98,7 @@ export const useSettings = create<SettingsState>()(
       autoUpdateCheck: true,
       lastUpdateCheck: null,
       eqOtherApps: false,
+      edgeToEdge: false,
       gestures: { tap: 'toggle', doubleTap: 'next', tripleTap: 'prev', hold: 'like' },
 
       setGain: (band, db) => {

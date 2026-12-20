@@ -19,6 +19,7 @@ import Settings from './ui/Settings'
 export default function App() {
   const connected = useAuth((s) => !!s.creds)
   const theme = useSettings((s) => s.theme)
+  const edgeToEdge = useSettings((s) => s.edgeToEdge)
   const onboarded = useSettings((s) => s.onboarded)
   const connectOpen = useUi((s) => s.connectOpen)
   const closeConnect = useUi((s) => s.closeConnect)
@@ -30,6 +31,13 @@ export default function App() {
     if (theme === 'system') document.documentElement.removeAttribute('data-theme')
     else document.documentElement.dataset.theme = theme
   }, [theme])
+
+  // Drives the --sa-top override in index.css. An attribute rather than an inline style
+  // because the native shell writes the raw insets inline, and inline always wins.
+  useEffect(() => {
+    if (edgeToEdge) document.documentElement.dataset.edgeToEdge = 'on'
+    else document.documentElement.removeAttribute('data-edge-to-edge')
+  }, [edgeToEdge])
 
   useEffect(() => {
     bindPlayer()

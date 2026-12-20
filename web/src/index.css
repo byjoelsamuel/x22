@@ -16,7 +16,27 @@
   --dot: 'Doto', 'Space Mono', monospace;
   --sans: 'Space Grotesk', system-ui, sans-serif;
   --mono: 'Space Mono', ui-monospace, monospace;
+
+  /* Safe-area insets. Everything in the app pads with these four and never with env()
+     directly, because env() alone is wrong inside the Android app: the WebView fills
+     safe-area-inset-* from display cutouts only and reports 0 for the navigation bar, so
+     content happily slides under an opaque 3-button bar. The native shell overwrites
+     --sa-*-raw with the real window insets (MainActivity.reportInsets) and these fall back
+     to env() in the browser, where it is accurate. */
+  --sa-top: var(--sa-top-raw, env(safe-area-inset-top, 0px));
+  --sa-right: var(--sa-right-raw, env(safe-area-inset-right, 0px));
+  --sa-bottom: var(--sa-bottom-raw, env(safe-area-inset-bottom, 0px));
+  --sa-left: var(--sa-left-raw, env(safe-area-inset-left, 0px));
+
   color-scheme: dark;
+}
+
+/* Experimental: let the page run up behind the status bar and around the camera cutout.
+   Only the top inset is dropped — the bottom one stays, because sliding controls under an
+   opaque navigation bar makes them unreachable rather than immersive. A stylesheet rule
+   rather than an inline style, so it still wins over the raw values the shell injects. */
+html[data-edge-to-edge='on'] {
+  --sa-top: 0px;
 }
 
 @media (prefers-color-scheme: light) {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, test } from 'vitest'
 import App from './App'
 import { useAuth } from './state/auth'
@@ -12,6 +12,8 @@ beforeEach(() => {
   useAuth.setState({ creds: null })
   useUi.setState({ connectOpen: false })
   usePlayer.setState({ queue: [], index: -1, playing: false })
+  useSettings.setState({ edgeToEdge: false })
+  document.documentElement.removeAttribute('data-edge-to-edge')
 })
 
 test('first run offers the homelab, but it can be skipped', () => {
@@ -40,6 +42,20 @@ test('existing users who already connected skip onboarding', () => {
   useAuth.setState({ creds })
   render(<App />)
   expect(screen.getByText('Equaliser')).toBeTruthy()
+})
+
+// The setting only does anything through this attribute: index.css zeroes --sa-top off it.
+// Worth pinning, because nothing else would fail if the wiring quietly came loose.
+test('the experimental notch setting drives the attribute the CSS keys off', () => {
+  useSettings.setState({ onboarded: true })
+  render(<App />)
+  expect(document.documentElement.hasAttribute('data-edge-to-edge')).toBe(false)
+
+  act(() => useSettings.setState({ edgeToEdge: true }))
+  expect(document.documentElement.dataset.edgeToEdge).toBe('on')
+
+  act(() => useSettings.setState({ edgeToEdge: false }))
+  expect(document.documentElement.hasAttribute('data-edge-to-edge')).toBe(false)
 })
 
 test('disconnecting the homelab clears its queue', () => {
