@@ -10,6 +10,8 @@ export interface LyricsProps {
   /** Playback position in seconds. */
   time: number
   playing: boolean
+  /** Jump to a line. Left out when the source can't seek, and the lines go inert. */
+  onSeek?: (seconds: number) => void
   className?: string
 }
 
@@ -59,7 +61,7 @@ class Spring {
  * steps. Instead the last known position seeds a clock that runs on from it, and the whole
  * thing animates by writing transforms in a rAF loop — no React render per frame.
  */
-export default function Lyrics({ title, artist, album, duration, time, playing, className = '' }: LyricsProps) {
+export default function Lyrics({ title, artist, album, duration, time, playing, onSeek, className = '' }: LyricsProps) {
   const [state, setState] = useState<LyricsState>({ status: 'loading' })
   const stackRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<HTMLDivElement>(null)
@@ -173,10 +175,19 @@ export default function Lyrics({ title, artist, album, duration, time, playing, 
   return (
     <div className={`np-lyrics ${className}`.trim()} ref={viewRef} aria-label="Lyrics" role="region">
       <div className="np-lyrics-stack" ref={stackRef}>
+        {/* Each line is a real button so it can be tapped to jump there, and reached by
+            keyboard. Without a seek it stays a button but disabled, which keeps the element
+            count and ordering the same as what the rAF loop walks. */}
         {state.lines.map((line, i) => (
-          <p className="np-lyrics-line" key={`${line.atMs}-${i}`}>
+          <button
+            type="button"
+            className="np-lyrics-line"
+            key={`${line.atMs}-${i}`}
+            disabled={!onSeek}
+            onClick={onSeek ? () => onSeek(line.atMs / 1000) : undefined}
+          >
             {line.text}
-          </p>
+          </button>
         ))}
       </div>
     </div>
