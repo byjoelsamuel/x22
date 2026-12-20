@@ -355,8 +355,15 @@ img.hero-art, img.mini-art, img.np-art { object-fit: cover; }
 .np-lyrics-stack { position: absolute; inset: 0 0 auto 0; will-change: transform; }
 
 .np-lyrics-line {
+  display: block;
+  width: 100%;
   margin: 0;
   padding: 5px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   font-size: 19px;
   font-weight: 500;
   line-height: 1.3;
@@ -366,6 +373,11 @@ img.hero-art, img.mini-art, img.np-art { object-fit: cover; }
   will-change: transform, opacity;
   opacity: 0;
 }
+
+/* Nothing to jump to when the source can't seek, so don't suggest otherwise. The opacity
+   stays under the rAF loop's control, so only the cursor changes. */
+.np-lyrics-line:disabled { cursor: default; }
+.np-lyrics-line:focus-visible { outline: 2px solid var(--lav); outline-offset: 2px; border-radius: 6px; }
 
 .np-lyrics-note { display: grid; place-items: center; height: 100%; margin: 0; text-align: center; }
 

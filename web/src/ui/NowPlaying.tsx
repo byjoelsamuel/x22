@@ -157,6 +157,7 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
             duration={np.duration}
             time={scrub ?? np.time}
             playing={np.playing}
+            onSeek={np.canSeek ? sourceActions.seek : undefined}
           />
         </div>
       ) : (
