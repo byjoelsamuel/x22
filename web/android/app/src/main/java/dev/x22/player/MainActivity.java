@@ -70,7 +70,7 @@ public class MainActivity extends BridgeActivity {
      * derives --sa-* from them and everything else pads with those. Re-applied on every change,
      * so rotating the phone or switching to gesture navigation updates it straight away.
      */
-    private void reportInsets(WebView webView) {
+    private void reportInsets(final WebView webView) {
         ViewCompat.setOnApplyWindowInsetsListener(webView, (view, windowInsets) -> {
             Insets bars = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
@@ -85,7 +85,8 @@ public class MainActivity extends BridgeActivity {
                 bars.right / density,
                 bars.bottom / density,
                 bars.left / density);
-            view.evaluateJavascript(js, null);
+            // The listener hands back a plain View, so go through the WebView we were given.
+            webView.evaluateJavascript(js, null);
             return windowInsets;
         });
         ViewCompat.requestApplyInsets(webView);
