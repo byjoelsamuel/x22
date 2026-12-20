@@ -100,3 +100,10 @@ export const IconQueue = (p: SVGProps<SVGSVGElement>) => (
     <path d="M4 6h16M4 12h10M4 18h7M17 15v6l4-3z" />
   </svg>
 )
+export const IconLyrics = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M4 6h10M4 11h7M4 16h5" />
+    <path d="M19 4v8.5" />
+    <circle cx="17" cy="14" r="2.2" />
+  </svg>
+)
