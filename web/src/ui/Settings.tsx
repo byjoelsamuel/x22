@@ -2,6 +2,7 @@ import { useState, type ChangeEvent } from 'react'
 import { parseAutoEq } from '../audio/eq'
 import { useAuth } from '../state/auth'
 import { eqStatusText, openAccessSettings, openExternalApp, useExternal } from '../native/external'
+import { isNative } from '../native/platform'
 import { disconnectHomelab, useUi } from '../state/ui'
 import { GESTURE_ACTIONS, useSettings, type GestureAction, type SettingsState } from '../state/settings'
 import { Switch } from './Home'
@@ -164,9 +165,17 @@ export default function Settings() {
             </button>
           ))}
         </div>
-              <Row label="Dynamic colour" hint="Tint the player with a colour from the album art">
+        <Row label="Dynamic colour" hint="Tint the player with a colour from the album art">
           <Switch on={s.dynamicColor} onChange={(v) => s.set({ dynamicColor: v })} label="Dynamic colour" />
         </Row>
+        {isNative() && (
+          <Row
+            label="Draw behind the notch"
+            hint="Experimental · the page runs up behind the status bar and around the camera. Controls still clear the navigation bar."
+          >
+            <Switch on={s.edgeToEdge} onChange={(v) => s.set({ edgeToEdge: v })} label="Draw behind the notch" />
+          </Row>
+        )}
         <Row label="Visualizer" hint="Bars in the player and on the home-screen widget">
           <Switch on={s.visualizer} onChange={(v) => s.set({ visualizer: v })} label="Visualizer" />
         </Row>

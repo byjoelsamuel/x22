@@ -12,6 +12,12 @@ const config: CapacitorConfig = {
     // which made songs spin at 0:00. HTTPS servers (Caddy) keep working too.
     androidScheme: 'http',
   },
+  android: {
+    // Capacitor's own edge-to-edge handling adds margins to the WebView, which would both
+    // double up with the padding app.css already applies from --sa-* and make it impossible
+    // for the page to reach the camera cutout. Insets are ours to place here.
+    adjustMarginsForEdgeToEdge: 'disable',
+  },
 }
 
 export default config
