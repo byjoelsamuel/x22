@@ -329,8 +329,51 @@ img.hero-art, img.mini-art, img.np-art { object-fit: cover; }
 }
 .repeat-one { position: absolute; font-size: 9px; margin-top: 1px; }
 .icon-btn { position: relative; }
-.np-foot { display: flex; justify-content: space-between; align-items: center; }
+.np-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.np-foot-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sleep-chips { margin: 0; padding: 0; flex-wrap: wrap; }
+
+/* ── Lyrics ──────────────────────────────────────── */
+
+.np-lyrics-row { display: flex; align-items: flex-start; gap: 16px; min-height: 0; }
+.np-art-small { width: 88px; flex: none; border-radius: 16px; }
+
+/* The column is masked rather than simply clipped, so lines dissolve at the top and bottom
+   instead of being cut in half by the edge. */
+.np-lyrics {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 232px;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent);
+}
+
+/* Positioned once and moved as a whole: Lyrics.tsx writes the transform every frame, so the
+   browser never reflows while a song plays. */
+.np-lyrics-stack { position: absolute; inset: 0 0 auto 0; will-change: transform; }
+
+.np-lyrics-line {
+  margin: 0;
+  padding: 5px 0;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text);
+  /* Grows from the left so the line being sung doesn't drift sideways as it scales. */
+  transform-origin: left center;
+  will-change: transform, opacity;
+  opacity: 0;
+}
+
+.np-lyrics-note { display: grid; place-items: center; height: 100%; margin: 0; text-align: center; }
+
+@media (max-width: 420px) {
+  .np-art-small { width: 68px; }
+  .np-lyrics { height: 204px; }
+  .np-lyrics-line { font-size: 17px; }
+}
 
 /* ── Import ──────────────────────────────────────── */
 .drop {

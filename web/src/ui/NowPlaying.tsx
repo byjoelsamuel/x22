@@ -7,7 +7,8 @@ import DitherImage from './DitherImage'
 import { useSwipe } from './gestures'
 import { haptic } from '../native/haptics'
 import { fmtTime } from './format'
-import { IconDown, IconHeart, IconMoon, IconNext, IconPause, IconPlay, IconPrev, IconQueue, IconRepeat, IconShuffle } from './icons'
+import { IconDown, IconHeart, IconLyrics, IconMoon, IconNext, IconPause, IconPlay, IconPrev, IconQueue, IconRepeat, IconShuffle } from './icons'
+import Lyrics from './Lyrics'
 import TrackList from './TrackList'
 import Visualizer from './Visualizer'
 
@@ -81,6 +82,7 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
   const np = useNowPlaying(800)
   const [showQueue, setShowQueue] = useState(false)
   const [showSleep, setShowSleep] = useState(false)
+  const [showLyrics, setShowLyrics] = useState(false)
   const [scrub, setScrub] = useState<number | null>(null)
   const [, tick] = useState(0)
   const g = useGestures()
@@ -143,6 +145,20 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
           <h2 className="label">Up next</h2>
           <TrackList songs={p.queue} />
         </div>
+      ) : showLyrics ? (
+        // Apple Music's arrangement: the cover shrinks out of the way rather than leaving,
+        // so the song still has a face while the words take the room.
+        <div className="np-lyrics-row">
+          <DitherImage src={np.cover} grid={64} className="np-art np-art-small" alt={np.album} />
+          <Lyrics
+            title={np.title}
+            artist={np.artist}
+            album={np.album}
+            duration={np.duration}
+            time={scrub ?? np.time}
+            playing={np.playing}
+          />
+        </div>
       ) : (
         <div
           className="np-art-wrap"
@@ -156,7 +172,7 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      {!showQueue && x22 && <Visualizer playing={np.playing} className="np-viz" />}
+      {!showQueue && !showLyrics && x22 && <Visualizer playing={np.playing} className="np-viz" />}
 
       <div className="np-meta">
         <div className="np-text">
@@ -228,9 +244,18 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="np-foot">
-        <button className={`pill ${sleepLeft ? 'pill-on' : ''}`} onClick={() => setShowSleep((v) => !v)}>
-          <IconMoon width={16} height={16} /> {sleepLeft ? `Sleep · ${sleepLeft}` : 'Sleep timer'}
-        </button>
+        <div className="np-foot-actions">
+          <button className={`pill ${sleepLeft ? 'pill-on' : ''}`} onClick={() => setShowSleep((v) => !v)}>
+            <IconMoon width={16} height={16} /> {sleepLeft ? `Sleep · ${sleepLeft}` : 'Sleep timer'}
+          </button>
+          <button
+            className={`pill ${showLyrics ? 'pill-on' : ''}`}
+            onClick={() => setShowLyrics((v) => !v)}
+            aria-pressed={showLyrics}
+          >
+            <IconLyrics width={16} height={16} /> Lyrics
+          </button>
+        </div>
         <span className="mono small muted">{outRate ? `out ${outRate / 1000} kHz` : ''}</span>
       </div>
       {showSleep && (
