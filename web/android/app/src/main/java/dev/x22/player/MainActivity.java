@@ -3,7 +3,6 @@ package dev.x22.player;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
 
 import androidx.core.graphics.Insets;
@@ -29,9 +28,9 @@ public class MainActivity extends BridgeActivity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         allowCutout();
 
-        WebView webView = getBridge().getWebView();
-        lockZoom(webView);
-        reportInsets(webView);
+        // Pinch-to-zoom is left to Capacitor (zoomEnabled in capacitor.config.ts). Don't touch
+        // the WebView's zoom settings here: anything set after super.onCreate() overrides it.
+        reportInsets(getBridge().getWebView());
     }
 
     /**
@@ -47,18 +46,6 @@ public class MainActivity extends BridgeActivity {
                 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setAttributes(params);
-    }
-
-    /**
-     * In here x22 is an app, not a page. Pinch and double-tap zoom only ever leave the player
-     * half scrolled off screen, and there is no browser chrome to reset it from. The website
-     * keeps zoom, which people who need to magnify text depend on.
-     */
-    private void lockZoom(WebView webView) {
-        WebSettings settings = webView.getSettings();
-        settings.setSupportZoom(false);
-        settings.setBuiltInZoomControls(false);
-        settings.setDisplayZoomControls(false);
     }
 
     /**
