@@ -245,7 +245,7 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
             <IconLyrics width={16} height={16} /> Lyrics
           </button>
         </div>
-        <span className="mono small muted">{outRate ? `out ${outRate / 1000} kHz` : ''}</span>
+        <span className="mono small muted" title="Audio output rate">{outRate ? `${outRate / 1000} kHz` : ''}</span>
       </div>
       {showSleep && (
         <div className="chips sleep-chips">
