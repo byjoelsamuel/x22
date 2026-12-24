@@ -117,7 +117,7 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="np"
+      className={`np ${showLyrics && !showQueue ? 'np-lyric-mode' : ''}`.trim()}
       role="dialog"
       aria-label="Now playing"
       style={dy && !showQueue ? { transform: `translateY(${dy}px)`, opacity: 1 - dy / 600, transition: 'none' } : undefined}
@@ -146,10 +146,21 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
           <TrackList songs={p.queue} />
         </div>
       ) : showLyrics ? (
-        // Apple Music's arrangement: the cover shrinks out of the way rather than leaving,
-        // so the song still has a face while the words take the room.
-        <div className="np-lyrics-row">
-          <DitherImage src={np.cover} grid={64} className="np-art np-art-small" alt={np.album} />
+        // YouTube Music's arrangement: the song shrinks to a strip at the top and the words
+        // take everything between it and the controls, big enough to read at arm's length.
+        <>
+          <div className="np-lyrics-top">
+            <DitherImage src={np.cover} grid={64} className="np-art np-art-small" alt={np.album} />
+            <div className="np-text">
+              <h1 className="np-title">{np.title}</h1>
+              <p className="muted">{np.artist}</p>
+            </div>
+            {x22 && (
+              <button className={`icon-btn ${song.starred ? 'liked' : ''}`} onClick={() => void p.toggleLike()} aria-label={song.starred ? 'Unlike' : 'Like'}>
+                <IconHeart filled={!!song.starred} />
+              </button>
+            )}
+          </div>
           <Lyrics
             title={np.title}
             artist={np.artist}
@@ -159,7 +170,7 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
             playing={np.playing}
             onSeek={np.canSeek ? sourceActions.seek : undefined}
           />
-        </div>
+        </>
       ) : (
         <div
           className="np-art-wrap"
@@ -175,7 +186,7 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
 
       {!showQueue && !showLyrics && x22 && <Visualizer playing={np.playing} className="np-viz" />}
 
-      <div className="np-meta">
+      <div className="np-meta" hidden={showLyrics && !showQueue}>
         <div className="np-text">
           <h1 className="np-title">{np.title}</h1>
           <p className="muted">{np.artist}</p>
