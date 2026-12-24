@@ -53,6 +53,10 @@ final class ExternalMedia implements MediaSessionManager.OnActiveSessionsChanged
     private final ComponentName component;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    // Cover downloads, kept apart so a slow one never delays the title or play/pause.
+    private final ExecutorService covers = Executors.newSingleThreadExecutor();
+    private String coverUri; // io thread only
+    private Bitmap coverBitmap; // io thread only
     private MediaSessionManager sessions;
     private boolean started;
     private MediaController controller;
@@ -298,10 +302,27 @@ final class ExternalMedia implements MediaSessionManager.OnActiveSessionsChanged
         if (b == null) b = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if (b == null) b = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
         // Some apps only give an address for the cover instead of the picture itself.
-        if (b == null) b = CoverArt.fromUri(ctx, m.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI));
-        if (b == null) b = CoverArt.fromUri(ctx, m.getString(MediaMetadata.METADATA_KEY_ART_URI));
-        if (b == null) b = CoverArt.fromUri(ctx, m.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI));
-        return b;
+        if (b != null) return b;
+        String uri = firstNonEmpty(m.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI),
+            firstNonEmpty(m.getString(MediaMetadata.METADATA_KEY_ART_URI), m.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)));
+        return uri == null || uri.isEmpty() ? null : linkedCover(uri);
+    }
+
+    /** The cover at an address if it is here already; otherwise fetch it and report again. Runs on io. */
+    private Bitmap linkedCover(String uri) {
+        if (uri.equals(coverUri)) return coverBitmap;
+        coverUri = uri; // also remembers failures, so they aren't retried on every update
+        coverBitmap = null;
+        covers.execute(() -> {
+            Bitmap b = CoverArt.fromUri(ctx, uri);
+            if (b == null) return;
+            io.execute(() -> {
+                if (!uri.equals(coverUri)) return; // the song has changed since
+                coverBitmap = b;
+                main.post(() -> changed(true));
+            });
+        });
+        return null;
     }
 
     private static String dataUrl(Bitmap b) {

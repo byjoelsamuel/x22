@@ -37,27 +37,15 @@ final class CoverArt {
         return src == null ? null : render(src, dither);
     }
 
-    // The last address looked up, so a cover that can't be read isn't fetched over and over.
-    private static String lastUri;
-    private static Bitmap lastBitmap;
-
-    /** A cover another app points to: shared from the phone (content://) or on the web (https only). */
-    static synchronized Bitmap fromUri(Context ctx, String address) {
-        if (address == null || address.isEmpty()) return null;
-        if (address.equals(lastUri)) return lastBitmap;
-        Bitmap b = null;
-        if (address.startsWith("https://")) {
-            b = download(address);
-        } else if (address.startsWith("content://")) {
-            try (InputStream in = ctx.getContentResolver().openInputStream(Uri.parse(address))) {
-                b = BitmapFactory.decodeStream(in);
-            } catch (Exception ignored) {
-                // Not shared with x22.
-            }
+    /** A cover another app points to: shared from the phone (content://) or on the web (https only). Slow. */
+    static Bitmap fromUri(Context ctx, String address) {
+        if (address.startsWith("https://")) return download(address);
+        if (!address.startsWith("content://")) return null;
+        try (InputStream in = ctx.getContentResolver().openInputStream(Uri.parse(address))) {
+            return BitmapFactory.decodeStream(in);
+        } catch (Exception e) {
+            return null; // not shared with x22
         }
-        lastUri = address;
-        lastBitmap = b;
-        return b;
     }
 
     private static Bitmap download(String url) {
