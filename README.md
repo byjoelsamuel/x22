@@ -58,6 +58,14 @@ You need Docker and Docker Compose, an existing Navidrome, and [mkcert](https://
 4. Open **https://192.168.0.100**, choose **Connect** and log in with your Navidrome account. Leave *Server* empty.
 5. **Install:** in Chrome, use *⋮ → Install app*; in Safari, use *Share → Add to Home Screen*.
 
+**Updating the homelab side** (do this for security fixes; the phone app updates itself):
+
+```bash
+git pull && docker compose up -d --build
+```
+
+**iPhone:** trust the certificate first (see [certs/README.md](deploy/certs/README.md)), then add x22 to the Home Screen from Safari. You get the player, EQ and library. Following other apps such as YouTube Music, and widgets, are Android only because iOS doesn't allow them.
+
 To rescan after uploads, your Navidrome user must be an admin. Otherwise, new songs show up on Navidrome's next scheduled scan.
 
 ## Import YouTube Music playlists

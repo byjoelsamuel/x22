@@ -22,6 +22,7 @@ export function useSwipe(onSwipe: (s: Swipe) => boolean | void, onMove?: (dx: nu
   const swiped = useRef(false)
   return {
     onPointerDown: (e: PointerEvent) => {
+      if ((e.target as Element).closest?.('input')) return // dragging a slider is not a swipe
       start.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
       swiped.current = false
     },

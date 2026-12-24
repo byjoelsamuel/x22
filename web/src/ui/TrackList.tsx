@@ -7,9 +7,11 @@ interface Props {
   songs: Song[]
   /** Show track numbers (album view) instead of artist names. */
   numbered?: boolean
+  /** What a tap does. Default: play this list from here. */
+  onPick?: (index: number) => void
 }
 
-export default function TrackList({ songs, numbered }: Props) {
+export default function TrackList({ songs, numbered, onPick }: Props) {
   const currentId = usePlayer((p) => p.queue[p.index]?.id)
   const maxBitRate = useSettings((s) => s.maxBitRate)
   if (!songs.length) return <p className="muted empty">No tracks</p>
@@ -21,7 +23,7 @@ export default function TrackList({ songs, numbered }: Props) {
         const active = song.id === currentId
         return (
           <li key={`${song.id}-${i}`} className={active ? 'active' : ''}>
-            <button className="track-main" onClick={() => usePlayer.getState().playQueue(songs, i)}>
+            <button className="track-main" onClick={() => (onPick ? onPick(i) : usePlayer.getState().playQueue(songs, i))}>
               <span className="track-no mono">{numbered ? (song.track ?? i + 1) : active ? '▶' : i + 1}</span>
               <span className="track-text">
                 <span className="track-title">{song.title}</span>

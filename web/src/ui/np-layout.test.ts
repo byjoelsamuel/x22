@@ -24,3 +24,25 @@ test('the Android app never registers the offline cache', () => {
   expect(read('src/main.tsx')).toMatch(/!isNative\(\)[^\n]*serviceWorker/)
   expect(read('android/app/src/main/java/dev/x22/player/MainActivity.java')).toMatch(/evaluateJavascript\(DROP_OLD_CACHE/)
 })
+
+test('the last lyric line fades out above the phone navigation bar', () => {
+  expect(css).toMatch(/--fade: linear-gradient\([^;]*100% - 72px - var\(--sa-bottom\)[^;]*transparent calc\(100% - var\(--sa-bottom\)\)/)
+})
+
+test('typing never makes iPhone zoom in, and sideways text keeps its size', () => {
+  const base = read('src/index.css')
+  expect(base).toMatch(/-webkit-text-size-adjust: 100%/)
+  // Safari zooms into any field with text under 16px; fields must inherit the 16px body size.
+  for (const rule of css.match(/[^{}]*\binput[^{}]*\{[^}]*\}/g) ?? []) expect(rule).not.toMatch(/font-size/)
+})
+
+test('downloads are only accepted with a checksum, and only updates are shared', () => {
+  const android = 'android/app/src/main/'
+  const updater = read(`${android}java/dev/x22/player/UpdaterPlugin.java`)
+  expect(updater).toMatch(/RELEASE_URL\.matcher\(url\)\.matches\(\)/)
+  expect(updater).toMatch(/sha256 == null \|\|/)
+  expect(read(`${android}res/xml/file_paths.xml`)).not.toMatch(/external-path|path="\."/)
+  expect(read(`${android}AndroidManifest.xml`)).toMatch(/allowBackup="false"/)
+  // getLong() silently returns the default for ordinary numbers.
+  expect(read(`${android}java/dev/x22/player/NowPlayingPlugin.java`)).not.toMatch(/call\.getLong/)
+})
