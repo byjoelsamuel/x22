@@ -5,6 +5,7 @@ import { buyLinks, matchTracks, type MatchResult, type SourceTrack } from '../im
 import { parsePastedList, parseTakeout, playlistIdFromLink } from '../import/takeout'
 import { api, useAuth } from '../state/auth'
 import { useBack } from '../state/back'
+import { useTab } from '../state/tabs'
 import { fmtTime } from './format'
 
 type Source = 'link' | 'takeout' | 'paste'
@@ -14,7 +15,8 @@ type Phase = { step: 'input' } | { step: 'loading'; label: string; done?: number
  * Rebuild a YouTube Music playlist in Navidrome from songs already in your library.
  * Reads titles only (YouTube Data API / Takeout / a pasted list) — nothing is downloaded.
  */
-export default function PlaylistImport() {
+export default function PlaylistImport({ onCreated, visible }: { onCreated?: () => void; visible: boolean }) {
+  const { active } = useTab()
   const creds = useAuth((s) => s.creds)!
   const [source, setSource] = useState<Source>('link')
   const [link, setLink] = useState('')
@@ -25,7 +27,7 @@ export default function PlaylistImport() {
   const [results, setResults] = useState<MatchResult[]>([])
   const [youtubeReady, setYoutubeReady] = useState<boolean | null>(null)
 
-  useBack(phase.step === 'review', () => setPhase({ step: 'input' }))
+  useBack(active && visible && phase.step === 'review', () => setPhase({ step: 'input' }))
 
   useEffect(() => {
     void uploaderHealth(creds).then((h) => setYoutubeReady(!!h.youtube))
@@ -37,7 +39,7 @@ export default function PlaylistImport() {
       setPhase({ step: 'loading', label: 'Reading playlist…' })
       const { name: found, tracks } = await load()
       if (!tracks.length) throw new Error('No songs found')
-      setName((n) => n || found)
+      if (found) setName(found) // a pasted list has no name of its own; keep the typed one
       setPhase({ step: 'loading', label: 'Matching with your library…', done: 0, total: tracks.length })
       const matched = await matchTracks(
         tracks,
@@ -82,6 +84,7 @@ export default function PlaylistImport() {
     try {
       await api().createPlaylist(title, ids)
       setPhase({ step: 'created', name: title, count: ids.length })
+      onCreated?.()
     } catch (e) {
       setError((e as Error).message)
       setPhase({ step: 'review' })

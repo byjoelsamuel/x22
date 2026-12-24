@@ -15,3 +15,6 @@ if (!('ResizeObserver' in globalThis)) {
     disconnect() {}
   } as unknown as typeof ResizeObserver
 }
+
+// Nor scrolling. Returns a promise like current Chromium, which a React effect must not pass on.
+window.scrollTo = (() => Promise.resolve()) as unknown as typeof window.scrollTo

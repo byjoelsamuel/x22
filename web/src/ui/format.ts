@@ -1,4 +1,5 @@
 import type { Song } from '../api/types'
+import { transcodeFormat } from '../native/platform'
 
 const LOSSLESS = new Set(['flac', 'alac', 'wav', 'aiff', 'aif', 'ape', 'wv', 'dsf', 'dff'])
 
@@ -9,7 +10,7 @@ export interface Badge {
 
 /** Quality badge for a song, accounting for an active transcode cap. */
 export function qualityBadge(song: Song, maxBitRate = 0): Badge {
-  if (maxBitRate > 0) return { label: `OPUS ${maxBitRate}k`, tier: 'lossy' }
+  if (maxBitRate > 0) return { label: `${transcodeFormat().toUpperCase()} ${maxBitRate}k`, tier: 'lossy' }
   const suffix = (song.suffix ?? '').toLowerCase()
   const isLossless = LOSSLESS.has(suffix) || (suffix === 'm4a' && (song.bitDepth ?? 0) > 0)
   const name = suffix === 'm4a' && isLossless ? 'ALAC' : suffix.toUpperCase() || 'AUDIO'

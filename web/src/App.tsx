@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from './state/auth'
 import { bindBackButton, useBack } from './state/back'
 import { bindPlayer, usePlayer } from './state/player'
 import { useSettings } from './state/settings'
+import { TabContext } from './state/tabs'
 import { useUi } from './state/ui'
 import './ui/app.css'
 import ConnectHomelab from './ui/ConnectHomelab'
@@ -16,6 +17,17 @@ import Nav, { type TabId } from './ui/Nav'
 import NowPlaying from './ui/NowPlaying'
 import Onboarding from './ui/Onboarding'
 import Settings from './ui/Settings'
+import { useEdgeBack } from './ui/useEdgeBack'
+
+/** One tab. Kept in the page but hidden while another tab is open. */
+function TabView({ active, visit, reset, children }: { active: boolean; visit: number; reset: number; children: ReactNode }) {
+  const info = useMemo(() => ({ active, visit, reset }), [active, visit, reset])
+  return (
+    <div className="tab-view" hidden={!active}>
+      <TabContext.Provider value={info}>{children}</TabContext.Provider>
+    </div>
+  )
+}
 
 export default function App() {
   const connected = useAuth((s) => !!s.creds)
@@ -28,10 +40,38 @@ export default function App() {
   const [playerOpen, setPlayerOpen] = useState(false)
   const [lyricsOpen, setLyricsOpen] = useState(false)
   const [libraryVersion, setLibraryVersion] = useState(0)
+  const [visits, setVisits] = useState<Partial<Record<TabId, number>>>({ home: 1 })
+  const [resets, setResets] = useState<Partial<Record<TabId, number>>>({})
+  const scrolls = useRef<Partial<Record<TabId, number>>>({})
+
+  function openTab(next: TabId) {
+    if (next === tab) {
+      // Tapping the open tab goes back to its start.
+      setResets((r) => ({ ...r, [tab]: (r[tab] ?? 0) + 1 }))
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    scrolls.current[tab] = window.scrollY
+    setVisits((v) => ({ ...v, [next]: (v[next] ?? 0) + 1 }))
+    setTab(next)
+  }
+  useLayoutEffect(() => {
+    window.scrollTo(0, scrolls.current[tab] ?? 0)
+  }, [tab])
+  const tabInfo = (id: TabId) => ({ active: tab === id, visit: visits[id] ?? 0, reset: resets[id] ?? 0 })
 
   useEffect(() => {
     if (theme === 'system') document.documentElement.removeAttribute('data-theme')
     else document.documentElement.dataset.theme = theme
+    // The browser / iPhone status bar takes the page's background colour.
+    const paint = () => {
+      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
+      if (bg) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg)
+    }
+    paint()
+    const light = window.matchMedia?.('(prefers-color-scheme: light)')
+    light?.addEventListener('change', paint)
+    return () => light?.removeEventListener('change', paint)
   }, [theme])
 
   // Drives the --sa-top override in index.css. An attribute rather than an inline style
@@ -47,10 +87,11 @@ export default function App() {
   }, [])
 
   // Android back: sheet → Lyrics → Now Playing → inner screens → Home tab → background (never exit).
-  useBack(tab !== 'home', () => setTab('home'))
+  useBack(tab !== 'home', () => openTab('home'), true)
   useBack(playerOpen, () => setPlayerOpen(false))
   useBack(lyricsOpen, () => setLyricsOpen(false))
   useBack(connectOpen, closeConnect)
+  useEdgeBack()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -76,14 +117,28 @@ export default function App() {
   return (
     <div className="shell">
       <DynamicAccent />
-      <div className="tab-view" key={tab}>
-        {tab === 'home' && <Home onOpenPlayer={() => setPlayerOpen(true)} />}
-        {tab === 'library' && <Library refreshKey={libraryVersion} />}
-        {tab === 'import' && <Import onLibraryChanged={() => setLibraryVersion((v) => v + 1)} />}
-        {tab === 'settings' && <Settings />}
-      </div>
+      {tab === 'home' && (
+        <TabView {...tabInfo('home')}>
+          <Home onOpenPlayer={() => setPlayerOpen(true)} />
+        </TabView>
+      )}
+      {visits.library && (
+        <TabView {...tabInfo('library')}>
+          <Library refreshKey={libraryVersion} />
+        </TabView>
+      )}
+      {visits.import && (
+        <TabView {...tabInfo('import')}>
+          <Import onLibraryChanged={() => setLibraryVersion((v) => v + 1)} />
+        </TabView>
+      )}
+      {tab === 'settings' && (
+        <TabView {...tabInfo('settings')}>
+          <Settings />
+        </TabView>
+      )}
       {!playerOpen && <MiniPlayer onOpen={() => setPlayerOpen(true)} />}
-      <Nav tab={tab} onTab={setTab} />
+      <Nav tab={tab} onTab={openTab} />
       {playerOpen && !lyricsOpen && <NowPlaying onClose={() => setPlayerOpen(false)} onLyrics={() => setLyricsOpen(true)} />}
       {lyricsOpen && <LyricsScreen onClose={() => setLyricsOpen(false)} />}
       {connectOpen && (

@@ -40,7 +40,7 @@ export interface SettingsState {
   mono: boolean
   ditherBits: 0 | 16 | 24
   volume: number
-  /** 0 = original file (lossless). Otherwise transcode to Opus at this kbps. */
+  /** 0 = original file (lossless). Otherwise transcode (see transcodeFormat) at this kbps. */
   maxBitRate: number
   matchSampleRate: boolean
   theme: 'system' | 'dark' | 'light'
@@ -59,6 +59,8 @@ export interface SettingsState {
   lastUpdateCheck: number | null
   /** First-run welcome finished (or skipped). */
   onboarded: boolean
+  /** The iPhone "Add to Home Screen" tip was dismissed. */
+  installHintSeen: boolean
   /** Earbud-style gestures on the Now Playing artwork. */
   gestures: { tap: GestureAction; doubleTap: GestureAction; tripleTap: GestureAction; hold: GestureAction }
 
@@ -95,6 +97,7 @@ export const useSettings = create<SettingsState>()(
       dynamicColor: true,
       visualizer: true,
       onboarded: false,
+      installHintSeen: false,
       autoUpdateCheck: true,
       lastUpdateCheck: null,
       eqOtherApps: false,

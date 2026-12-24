@@ -67,6 +67,8 @@ export function accentFromImage(src: string): Promise<string> {
         const ctx = c.getContext('2d', { willReadFrequently: true })!
         ctx.drawImage(img, 0, 0, 24, 24)
         const colour = accentFromPixels(ctx.getImageData(0, 0, 24, 24).data)
+        // Other apps' covers are whole images in a string, so don't keep every one forever.
+        if (cache.size >= 60) cache.delete(cache.keys().next().value!)
         cache.set(src, colour)
         resolve(colour)
       } catch {

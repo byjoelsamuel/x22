@@ -100,3 +100,61 @@ test('falling back to plain playback stops the EQ elements', async () => {
   expect(playing()).toHaveLength(1)
   expect(playing()[0]).toBe((engine as unknown as { safe: HTMLAudioElement }).safe)
 })
+
+test('two quick taps before audio is ready play the second song, not the first', async () => {
+  const { engine, playing } = env
+  const waits: (() => void)[] = []
+  ;(engine as unknown as { ensureContext: () => Promise<void> }).ensureContext = () =>
+    waits.length ? Promise.resolve() : new Promise((r) => waits.push(r)) // only the first call sets audio up
+  const first = engine.play(A)
+  await engine.play(B)
+  waits[0]()
+  await first
+  expect(playing()).toHaveLength(1)
+  expect(playing()[0].src).toBe(B)
+})
+
+test('pausing while a song is still loading keeps it paused', async () => {
+  vi.useFakeTimers()
+  try {
+    const { engine, playing } = env
+    await engine.play(A) // never reports "playing", so the stall watchdog is still armed
+    engine.pause()
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(playing()).toHaveLength(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('going back to a song starts it from the beginning', async () => {
+  const { engine } = env
+  await engine.play(A)
+  engine.setNext(B)
+  engine.els[0].currentTime = 50
+  await engine.play(B)
+  engine.setNext(null) // B is the last song, so A stays loaded where it was left
+  await engine.play(A)
+  expect(engine.current.src).toBe(A)
+  expect(engine.current.currentTime).toBe(0)
+})
+
+test('a network drop carries on from the same spot', async () => {
+  const { engine } = env
+  await engine.play(A)
+  engine.els[0].currentTime = 90
+  engine.els[0].dispatchEvent(new Event('error'))
+  expect(engine.current).toBe((engine as unknown as { safe: HTMLAudioElement }).safe)
+  expect(engine.current.currentTime).toBe(90)
+})
+
+test('if the next song refuses to start by itself, plain playback takes over', async () => {
+  const { engine, playing } = env
+  await engine.play(A)
+  engine.setNext(B)
+  engine.els[1].play = vi.fn(() => Promise.reject(new DOMException('no', 'NotSupportedError')))
+  engine.els[0].dispatchEvent(new Event('ended'))
+  await new Promise((r) => setTimeout(r))
+  expect(playing()).toHaveLength(1)
+  expect(playing()[0].src).toBe(B)
+})

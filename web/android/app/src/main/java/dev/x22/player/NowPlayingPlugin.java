@@ -37,12 +37,17 @@ public class NowPlayingPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        if (instance == this) instance = null;
-        Context ctx = getContext().getApplicationContext();
-        NowPlayingStore.setPlaying(ctx, false);
-        PlaybackService.stop();
-        PlayerWidget.updateAll(ctx);
-        io.shutdown();
+        if (instance == this) { // otherwise a newer screen is already in charge
+            instance = null;
+            Context ctx = getContext().getApplicationContext();
+            // Queued behind any pending update(), so that can't switch playback back on.
+            io.execute(() -> {
+                NowPlayingStore.setPlaying(ctx, false);
+                PlaybackService.stop();
+                PlayerWidget.updateAll(ctx);
+            });
+        }
+        io.shutdown(); // finishes what is queued, then ends
     }
 
     static boolean isAlive() {
@@ -78,8 +83,8 @@ public class NowPlayingPlugin extends Plugin {
         final String cover = call.getString("cover");
         final boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
         final boolean dither = Boolean.TRUE.equals(call.getBoolean("dither", true));
-        final long position = call.getLong("position", 0L);
-        final long duration = call.getLong("duration", 0L);
+        final long position = millis(call, "position");
+        final long duration = millis(call, "duration");
         final Context ctx = getContext().getApplicationContext();
 
         NowPlayingStore.setDitherPref(ctx, dither);
@@ -97,6 +102,15 @@ public class NowPlayingPlugin extends Plugin {
             PlaybackService.sync(ctx);
         });
         call.resolve();
+    }
+
+    /**
+     * PluginCall.getLong() only accepts values too big for an int and returns the default for
+     * everything else, which left the lock-screen seek bar at 0:00. getDouble() takes any number.
+     */
+    private static long millis(PluginCall call, String name) {
+        Double v = call.getDouble(name, 0d);
+        return v == null ? 0 : Math.max(0, v.longValue());
     }
 
     /**

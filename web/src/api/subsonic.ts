@@ -175,9 +175,9 @@ export class Subsonic {
    * Stream URL. With maxBitRate 0 and format=raw Navidrome sends the original file
    * untouched (FLAC/ALAC/WAV, any bit depth / sample rate).
    */
-  streamUrl(id: string, maxBitRate = 0): string {
+  streamUrl(id: string, maxBitRate = 0, format: 'opus' | 'mp3' = 'opus'): string {
     return maxBitRate > 0
-      ? this.url('stream', { id, maxBitRate, format: 'opus' })
+      ? this.url('stream', { id, maxBitRate, format })
       : this.url('stream', { id, format: 'raw' })
   }
 

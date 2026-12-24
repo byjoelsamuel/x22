@@ -74,8 +74,19 @@ body {
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  /* iPhone otherwise enlarges some text when the phone is turned sideways. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 button { font: inherit; color: inherit; }
+
+/* Pressing and holding a control should press it, not select its text or open a menu. */
+button, summary, nav, canvas, img, .toggle, .slider {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+button, a, label, input, select { touch-action: manipulation; }
 
 /* Ordered (Bayer 4x4) dither texture, used for backgrounds and fills. */
 .dither {

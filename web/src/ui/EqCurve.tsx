@@ -99,11 +99,8 @@ export default function EqCurve({ filters, gains, editable, onChange }: Props) {
               {bandLabel(f)}
             </text>
             {editable && (
-              <circle
-                cx={xOf(f)}
-                cy={yOf(g)}
-                r={9}
-                className="eq-handle"
+              <g
+                className="eq-grip"
                 tabIndex={0}
                 role="slider"
                 aria-label={`${bandLabel(f)} Hz`}
@@ -114,7 +111,11 @@ export default function EqCurve({ filters, gains, editable, onChange }: Props) {
                 onPointerDown={(e) => down(i, e)}
                 onKeyDown={(e) => key(i, e)}
                 onDoubleClick={() => onChange(i, 0)}
-              />
+              >
+                {/* Unseen, finger-sized: the dot alone is too small to hit reliably. */}
+                <ellipse cx={xOf(f)} cy={yOf(g)} rx={15} ry={26} fill="transparent" />
+                <circle cx={xOf(f)} cy={yOf(g)} r={9} className="eq-handle" />
+              </g>
             )}
           </g>
         )

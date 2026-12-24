@@ -48,6 +48,11 @@ function useGestures() {
         fire(gestures.hold, 'hold')
       }, 550)
     },
+    // Once the finger moves it is a swipe, not a hold.
+    onPointerMove: (e: PointerEvent) => {
+      const d = downAt.current
+      if (d && hold.current && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) clearTimeout(hold.current)
+    },
     onPointerUp: (e: PointerEvent) => {
       if (hold.current) clearTimeout(hold.current)
       if (held.current) return
@@ -106,6 +111,12 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
     return () => window.removeEventListener('keydown', esc)
   }, [onClose])
 
+  // Also on cancel: a phone that takes over the touch must not leave the slider stuck.
+  const commitScrub = () => {
+    if (scrub !== null) sourceActions.seek(scrub)
+    setScrub(null)
+  }
+
   if (!np) return null
   const x22 = np.isX22 && !!song
   const badge = np.badge
@@ -124,6 +135,7 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
       onPointerUp={showQueue ? undefined : swipe.onPointerUp}
       onPointerCancel={showQueue ? undefined : swipe.onPointerCancel}
     >
+      <span className="grabber" aria-hidden />
       <header className="np-head">
         <button className="icon-btn" onClick={onClose} aria-label="Close">
           <IconDown />
@@ -141,13 +153,15 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
       {showQueue && x22 ? (
         <div className="np-queue">
           <h2 className="label">Up next</h2>
-          <TrackList songs={p.queue} />
+          <TrackList songs={p.queue} onPick={p.playAt} />
         </div>
       ) : (
         <div
           className="np-art-wrap"
           onPointerDown={g.onPointerDown}
+          onPointerMove={g.onPointerMove}
           onPointerUp={g.onPointerUp}
+          onPointerCancel={g.onPointerLeave}
           onPointerLeave={g.onPointerLeave}
           onContextMenu={(e) => e.preventDefault()}
         >
@@ -179,14 +193,9 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
           value={scrub ?? np.time}
           disabled={!np.canSeek}
           onChange={(e) => setScrub(parseFloat(e.target.value))}
-          onPointerUp={() => {
-            if (scrub !== null) sourceActions.seek(scrub)
-            setScrub(null)
-          }}
-          onKeyUp={() => {
-            if (scrub !== null) sourceActions.seek(scrub)
-            setScrub(null)
-          }}
+          onPointerUp={commitScrub}
+          onPointerCancel={commitScrub}
+          onKeyUp={commitScrub}
           aria-label="Seek"
         />
         <div className="row mono small muted">
@@ -236,7 +245,7 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
             <IconLyrics width={16} height={16} /> Lyrics
           </button>
         </div>
-        <span className="mono small muted">{outRate ? `out ${outRate / 1000} kHz` : ''}</span>
+        <span className="mono small muted" title="Audio output rate">{outRate ? `${outRate / 1000} kHz` : ''}</span>
       </div>
       {showSleep && (
         <div className="chips sleep-chips">
