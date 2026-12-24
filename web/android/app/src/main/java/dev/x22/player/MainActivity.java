@@ -17,6 +17,24 @@ import com.getcapacitor.WebViewListener;
 import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
+    /**
+     * Versions up to 1.5.2 registered the website's offline cache inside the app, so the first
+     * launch after an update showed the previous version's screens. New builds don't register
+     * it, but the old page is what runs until it is gone, so it has to be removed from here:
+     * drop it once, then reload into the files this version ships. Settings are untouched.
+     */
+    private static final String DROP_OLD_CACHE =
+        "(async()=>{"
+            + "if(!navigator.serviceWorker)return;"
+            + "const r=await navigator.serviceWorker.getRegistrations();"
+            + "if(!r.length)return;"
+            + "await Promise.all(r.map(x=>x.unregister()));"
+            + "await Promise.all((await caches.keys()).map(k=>caches.delete(k)));"
+            + "if(sessionStorage.getItem('x22-cache-dropped'))return;"
+            + "sessionStorage.setItem('x22-cache-dropped','1');"
+            + "location.reload();"
+            + "})()";
+
     /** The latest window insets, as the script that hands them to the page (see reportInsets). */
     private volatile String insetsScript;
 
@@ -100,6 +118,7 @@ public class MainActivity extends BridgeActivity {
             public void onPageLoaded(WebView loaded) {
                 String js = insetsScript;
                 if (js != null) loaded.evaluateJavascript(js, null);
+                loaded.evaluateJavascript(DROP_OLD_CACHE, null);
             }
         });
 

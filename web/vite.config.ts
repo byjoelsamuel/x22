@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
       react(),
       VitePWA({
         registerType: 'autoUpdate',
+        // Registered by hand in main.tsx, for the website only.
+        injectRegister: false,
         includeAssets: ['icons/favicon-64.png', 'icons/apple-touch-icon.png'],
         manifest: {
           name: 'x22',

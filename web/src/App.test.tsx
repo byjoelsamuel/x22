@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { useAuth } from './state/auth'
+import { handleBack } from './state/back'
 import { usePlayer } from './state/player'
 import { useSettings } from './state/settings'
 import { useUi } from './state/ui'
@@ -68,4 +69,20 @@ test('disconnecting the homelab clears its queue', () => {
   expect(useAuth.getState().creds).toBeNull()
   expect(usePlayer.getState().queue).toEqual([])
   expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy()
+})
+
+test('lyrics are a screen of their own, and back returns to the player', () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json([])))
+  useSettings.setState({ onboarded: true })
+  useAuth.setState({ creds })
+  usePlayer.setState({ queue: [{ id: 's1', title: 'Song', artist: 'Band' }], index: 0 })
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: /open player|now playing/i }))
+  fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }))
+  expect(screen.getByRole('dialog', { name: 'Lyrics screen' })).toBeTruthy()
+  expect(screen.queryByRole('dialog', { name: 'Now playing' })).toBeNull()
+
+  act(() => void handleBack())
+  expect(screen.queryByRole('dialog', { name: 'Lyrics screen' })).toBeNull()
+  expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy()
 })
