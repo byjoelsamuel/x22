@@ -11,9 +11,9 @@ import Updates from './Updates'
 
 const QUALITY = [
   { value: 0, name: 'Original', hint: 'Lossless / hi-res, no transcoding' },
-  { value: 320, name: '320k', hint: 'Opus — near-transparent' },
-  { value: 192, name: '192k', hint: 'Opus — saves data' },
-  { value: 128, name: '128k', hint: 'Opus — mobile data' },
+  { value: 320, name: '320k', hint: 'Near-transparent' },
+  { value: 192, name: '192k', hint: 'Saves data' },
+  { value: 128, name: '128k', hint: 'For mobile data' },
 ]
 
 export default function Settings() {

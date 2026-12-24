@@ -3,6 +3,7 @@ import type { Song } from '../api/types'
 import { getEngine } from '../audio/engine'
 import { api } from './auth'
 import { bindExternal, externalControl, useExternal } from '../native/external'
+import { transcodeFormat } from '../native/platform'
 import { bindNativeNowPlaying } from '../native/nowPlaying'
 import { bindUpdater } from '../native/updater'
 import { bindMediaSession } from './mediaSession'
@@ -42,7 +43,7 @@ interface PlayerState {
 }
 
 function streamUrl(song: Song) {
-  return api().streamUrl(song.id, useSettings.getState().maxBitRate)
+  return api().streamUrl(song.id, useSettings.getState().maxBitRate, transcodeFormat())
 }
 
 function nextIndex(s: Pick<PlayerState, 'index' | 'queue' | 'repeat'>): number | null {
@@ -164,8 +165,11 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
   setSleep: (minutes) => {
     if (sleepTimer) clearTimeout(sleepTimer)
     sleepTimer = null
-    if (minutes === null) return set({ sleepAt: null })
-    if (minutes === 'track') return set({ sleepAt: -1 })
+    if (minutes === null || minutes === 'track') {
+      set({ sleepAt: minutes === null ? null : -1 })
+      preloadNext() // "end of track" must not have a next song lined up
+      return
+    }
     const at = Date.now() + minutes * 60_000
     sleepTimer = setTimeout(() => {
       getEngine().pause()
@@ -174,6 +178,7 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
       set({ sleepAt: null })
     }, minutes * 60_000)
     set({ sleepAt: at })
+    preloadNext()
   },
 
   toggleLike: async () => {

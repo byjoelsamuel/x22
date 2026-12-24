@@ -109,6 +109,12 @@ export interface ParametricProfile {
   filters: Filter[]
 }
 
+/** A number from a file, kept in a range that is safe to listen to. */
+function within(text: string | undefined, lo: number, hi: number, fallback: number): number {
+  const n = parseFloat(text ?? '')
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback
+}
+
 /** Parse AutoEq "ParametricEQ.txt" (also Equalizer APO / Wavelet format). */
 export function parseAutoEq(text: string): ParametricProfile {
   let preamp = 0
@@ -117,7 +123,7 @@ export function parseAutoEq(text: string): ParametricProfile {
     const line = raw.trim()
     const pre = /^Preamp:\s*(-?[\d.]+)\s*dB/i.exec(line)
     if (pre) {
-      preamp = parseFloat(pre[1])
+      preamp = within(pre[1], -40, 20, 0)
       continue
     }
     const m = /^Filter\s*\d*:\s*ON\s+(PK|PEQ|LSC|LS|HSC|HS)\s+Fc\s+([\d.]+)\s*Hz\s+Gain\s+(-?[\d.]+)\s*dB(?:\s+Q\s+([\d.]+))?/i.exec(line)
@@ -125,9 +131,9 @@ export function parseAutoEq(text: string): ParametricProfile {
     const kind = m[1].toUpperCase()
     filters.push({
       type: kind.startsWith('L') ? 'lowshelf' : kind.startsWith('H') ? 'highshelf' : 'peaking',
-      freq: parseFloat(m[2]),
-      gain: parseFloat(m[3]),
-      q: m[4] ? parseFloat(m[4]) : 0.71,
+      freq: within(m[2], 10, 24000, 1000),
+      gain: within(m[3], -30, 30, 0),
+      q: within(m[4], 0.1, 20, 0.71),
     })
   }
   if (filters.length === 0) throw new Error('No filters found. Use an AutoEq ParametricEQ.txt file.')

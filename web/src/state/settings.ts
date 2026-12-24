@@ -40,7 +40,7 @@ export interface SettingsState {
   mono: boolean
   ditherBits: 0 | 16 | 24
   volume: number
-  /** 0 = original file (lossless). Otherwise transcode to Opus at this kbps. */
+  /** 0 = original file (lossless). Otherwise transcode (see transcodeFormat) at this kbps. */
   maxBitRate: number
   matchSampleRate: boolean
   theme: 'system' | 'dark' | 'light'
