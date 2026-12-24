@@ -2,6 +2,7 @@ package dev.x22.player;
 
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebView;
 
@@ -11,10 +12,14 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
+    /** The latest window insets, as the script that hands them to the page (see reportInsets). */
+    private volatile String insetsScript;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(NowPlayingPlugin.class);
@@ -58,11 +63,20 @@ public class MainActivity extends BridgeActivity {
      * so rotating the phone or switching to gesture navigation updates it straight away.
      */
     private void reportInsets(final WebView webView) {
-        ViewCompat.setOnApplyWindowInsetsListener(webView, (view, windowInsets) -> {
+        // Listen one level up, never on the WebView itself. A listener set on a view is called
+        // INSTEAD of that view's own onApplyWindowInsets, so putting one on the WebView cut it
+        // off from the insets it uses to fill env(safe-area-inset-*) for display cutouts, and
+        // the page lost its fallback. Returning the insets unconsumed lets them carry on down
+        // to the WebView exactly as they would without us.
+        final View host = webView.getParent() instanceof View
+            ? (View) webView.getParent()
+            : findViewById(android.R.id.content);
+
+        ViewCompat.setOnApplyWindowInsetsListener(host, (view, windowInsets) -> {
             Insets bars = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             float density = getResources().getDisplayMetrics().density;
-            String js = String.format(
+            insetsScript = String.format(
                 Locale.US,
                 "document.documentElement.style.setProperty('--sa-top-raw','%.2fpx');"
                     + "document.documentElement.style.setProperty('--sa-right-raw','%.2fpx');"
@@ -72,10 +86,23 @@ public class MainActivity extends BridgeActivity {
                 bars.right / density,
                 bars.bottom / density,
                 bars.left / density);
-            // The listener hands back a plain View, so go through the WebView we were given.
-            webView.evaluateJavascript(js, null);
+            webView.evaluateJavascript(insetsScript, null);
             return windowInsets;
         });
-        ViewCompat.requestApplyInsets(webView);
+
+        // The first insets arrive at the first layout pass, long before the page has loaded,
+        // and a document that loads afterwards starts without them. Android does not send them
+        // again until something changes (rotating, opening the keyboard), so on a normal launch
+        // the page never heard them and drew from the very top, under the status bar. Hand
+        // over the latest ones every time a page finishes loading.
+        getBridge().addWebViewListener(new WebViewListener() {
+            @Override
+            public void onPageLoaded(WebView loaded) {
+                String js = insetsScript;
+                if (js != null) loaded.evaluateJavascript(js, null);
+            }
+        });
+
+        ViewCompat.requestApplyInsets(host);
     }
 }
