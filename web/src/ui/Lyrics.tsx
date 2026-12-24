@@ -146,8 +146,8 @@ export default function Lyrics({ title, artist, album, duration, time, playing, 
         // than being chopped off by the mask.
         const d = Math.abs(centre[i] - scroll.value)
         const edge = Math.min(Math.max(1 - d / (view.clientHeight / 2), 0), 1)
-        items[i].style.opacity = String((0.28 + 0.72 * e) * edge)
-        items[i].style.transform = `scale(${0.84 + 0.16 * e})`
+        items[i].style.opacity = String((0.4 + 0.6 * e) * edge)
+        items[i].style.transform = `scale(${0.9 + 0.1 * e})`
       }
     }
 
