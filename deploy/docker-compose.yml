@@ -29,6 +29,7 @@ services:
     build:
       context: ../uploader
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
     # Run as the user that owns your music folder so Navidrome can read new files.
     user: "${PUID:-1000}:${PGID:-1000}"
     environment:
