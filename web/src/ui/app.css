@@ -293,8 +293,6 @@ img.hero-art, img.mini-art, img.np-art { object-fit: cover; }
   margin: 0 auto;
   animation: slide-up 0.25s ease-out;
 }
-/* display:flex on the blocks below would otherwise beat the hidden attribute. */
-.np [hidden] { display: none; }
 @keyframes slide-up { from { transform: translateY(30px); opacity: 0; } }
 .np-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .np-head .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -345,56 +343,61 @@ img.hero-art, img.mini-art, img.np-art { object-fit: cover; }
 .np-foot-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sleep-chips { margin: 0; padding: 0; flex-wrap: wrap; }
 
-/* ── Lyrics ──────────────────────────────────────── */
-
-.np-lyrics-top { display: flex; align-items: center; gap: 14px; }
-.np-lyrics-top .np-title { font-size: 18px; }
-.np-art-small { width: 56px; flex: none; border-radius: 12px; }
-
-/* The words take everything between the track strip and the controls, so the block is as tall
-   as the screen allows rather than a fixed number of pixels. It is masked rather than simply
-   clipped, so lines dissolve at the top and bottom instead of being cut in half. */
-.np-lyrics {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 180px;
-  min-width: 0;
-  overflow: hidden;
-  mask-image: linear-gradient(transparent, #000 10%, #000 88%, transparent);
-  -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 88%, transparent);
+/* ── Lyrics screen ───────────────────────────────── */
+.lyrics-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  padding: var(--sa-top) var(--sa-right) 0 var(--sa-left);
+  background: linear-gradient(color-mix(in srgb, var(--dyn) 22%, var(--bg)), var(--bg) 85%) var(--bg);
+  animation: slide-up 0.25s ease-out;
 }
+.lyrics-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px; touch-action: none; }
+.lyrics-art { width: 44px; height: 44px; flex: none; border-radius: 10px; object-fit: cover; }
+.lyrics-title, .lyrics-artist { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lyrics-title { font-size: 16px; font-weight: 500; }
 
-/* Positioned once and moved as a whole: Lyrics.tsx writes the transform every frame, so the
-   browser never reflows while a song plays. */
-.np-lyrics-stack { position: absolute; inset: 0 0 auto 0; will-change: transform; }
-
-.np-lyrics-line {
+.lyrics { position: relative; flex: 1; min-height: 0; }
+.lyrics-view {
+  position: relative; /* lines measure their offsetTop from here */
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* Room below the last line so it can still rise to the resting place. */
+  padding: 16px 24px 65vh;
+  mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 72px), transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 72px), transparent);
+}
+.lyrics-view::-webkit-scrollbar { display: none; }
+.lyrics-line {
   display: block;
   width: 100%;
-  margin: 0;
-  padding: 9px 0;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 12px 0;
   border: 0;
   background: none;
   font: inherit;
-  text-align: left;
-  cursor: pointer;
-  /* Big and bold like YouTube Music; scales with the screen's width. */
-  font-size: clamp(24px, 7.2vw, 34px);
+  /* Follows the narrow side, so turning the phone doesn't blow the text up. */
+  font-size: clamp(22px, 6.8vmin, 36px);
   font-weight: 700;
-  line-height: 1.22;
+  line-height: 1.3;
+  text-align: left;
+  word-break: keep-all; /* Korean wraps between words, not inside them */
+  overflow-wrap: anywhere;
   color: var(--text);
-  /* Grows from the left so the line being sung doesn't drift sideways as it scales. */
-  transform-origin: left center;
-  will-change: transform, opacity;
-  opacity: 0;
+  opacity: 0.5;
+  cursor: pointer;
+  transition: opacity 0.3s ease;
 }
-
-/* Nothing to jump to when the source can't seek, so don't suggest otherwise. The opacity
-   stays under the rAF loop's control, so only the cursor changes. */
-.np-lyrics-line:disabled { cursor: default; }
-.np-lyrics-line:focus-visible { outline: 2px solid var(--lav); outline-offset: 2px; border-radius: 6px; }
-
-.np-lyrics-note { display: grid; place-items: center; height: 100%; margin: 0; text-align: center; }
+.lyrics-line.on { opacity: 1; }
+.lyrics-line:disabled { cursor: default; }
+.lyrics-line:focus-visible { outline: 2px solid var(--lav); outline-offset: 2px; border-radius: 8px; }
+.lyrics-follow { position: absolute; left: 50%; bottom: calc(20px + var(--sa-bottom)); translate: -50%; }
+.lyrics-note { flex: 1; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; }
 
 /* ── Import ──────────────────────────────────────── */
 .drop {
@@ -537,9 +540,9 @@ img.hero-art, img.mini-art, img.np-art { object-fit: cover; }
   .np {
     max-width: none;
     display: grid;
-    grid-template-columns: min(80vh, 44vw) minmax(0, 1fr);
+    grid-template-columns: min(80vh, 44vw, calc(100vh - 28px - var(--sa-top))) minmax(0, 1fr);
     grid-auto-rows: min-content;
-    align-content: center;
+    align-content: safe center; /* too tall? start at the top, never above it */
     column-gap: 32px;
     row-gap: 14px;
     padding: calc(12px + var(--sa-top)) calc(28px + var(--sa-right)) 16px calc(28px + var(--sa-left));
@@ -548,8 +551,6 @@ img.hero-art, img.mini-art, img.np-art { object-fit: cover; }
   .np > .np-art-wrap, .np > .np-queue { grid-column: 1; grid-row: 1 / span 7; align-self: center; }
   .np > .np-art-wrap { flex: none; min-height: 0; display: block; container-type: normal; }
   .np > .np-art-wrap .np-art { width: 100%; }
-  /* Lyrics sit where the cover would, as tall as the screen allows. */
-  .np > .np-lyrics { grid-column: 1; grid-row: 1 / span 7; align-self: center; height: calc(100vh - 40px - var(--sa-top)); min-height: 0; }
   .np > .np-queue { max-height: calc(100vh - 40px); overflow-y: auto; }
 }
 
@@ -613,3 +614,9 @@ img.hero-art, img.mini-art, img.np-art { object-fit: cover; }
 .viz { display: block; width: 100%; height: 34px; image-rendering: pixelated; }
 .np-viz { height: 40px; margin-top: -4px; opacity: 0.9; }
 @media (min-width: 640px) and (min-aspect-ratio: 5/4) { .np > .np-viz { grid-column: 2; } }
+/* Decoration goes first when there isn't the height for it. */
+@media (max-height: 620px) { .np > .np-viz { display: none; } }
+@media (min-aspect-ratio: 5/4) and (max-height: 420px) {
+  .np .sleep-chips { flex-wrap: nowrap; overflow-x: auto; }
+  .np:has(.sleep-chips) > .np-meta { display: none; }
+}

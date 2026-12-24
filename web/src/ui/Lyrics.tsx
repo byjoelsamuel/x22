@@ -12,184 +12,108 @@ export interface LyricsProps {
   playing: boolean
   /** Jump to a line. Left out when the source can't seek, and the lines go inert. */
   onSeek?: (seconds: number) => void
-  className?: string
 }
 
-/**
- * A spring, the same shape as the one DriveSanity draws its lyrics with, so a new line glides
- * up instead of snapping. Fixed 4 ms substeps mean a slow frame can't make it overshoot.
- */
-class Spring {
-  value = 0
-  target = 0
-  private velocity = 0
-
-  private readonly tension: number
-  private readonly friction: number
-
-  // Fields assigned in the body rather than as constructor parameter properties, which
-  // tsconfig's erasableSyntaxOnly rules out.
-  constructor(tension = 170, friction = 26) {
-    this.tension = tension
-    this.friction = friction
-  }
-
-  snap(to: number) {
-    this.value = to
-    this.target = to
-    this.velocity = 0
-  }
-
-  step(dtMs: number) {
-    let left = Math.min(Math.max(dtMs, 0), 64) / 1000
-    while (left > 0) {
-      const h = Math.min(left, 0.004)
-      this.velocity += (this.tension * (this.target - this.value) - this.friction * this.velocity) * h
-      this.value += this.velocity * h
-      left -= h
-    }
-  }
-}
+/** How far down the view the current line rests: high enough to read what comes next. */
+const REST = 0.32
 
 /**
- * Time-synced lyrics beside the artwork, the way Apple Music shows them: the line being sung
- * is bright and full size, its neighbours shrink and fade, and the column glides between them.
- *
- * The position has to be worked out here rather than read from the player. p.time only moves
- * on the audio element's timeupdate (about four times a second) and an external player is
- * polled once a second, so lines driven straight off it would arrive late and in visible
- * steps. Instead the last known position seeds a clock that runs on from it, and the whole
- * thing animates by writing transforms in a rAF loop — no React render per frame.
+ * Time-synced lyrics as an ordinary scrolling list. It follows the song until you scroll it
+ * yourself, then stays where you left it until you ask it to follow again.
  */
-export default function Lyrics({ title, artist, album, duration, time, playing, onSeek, className = '' }: LyricsProps) {
+export default function Lyrics({ title, artist, album, duration, time, playing, onSeek }: LyricsProps) {
   const [state, setState] = useState<LyricsState>({ status: 'loading' })
-  const stackRef = useRef<HTMLDivElement>(null)
+  const [index, setIndex] = useState(0)
+  const [following, setFollowing] = useState(true)
   const viewRef = useRef<HTMLDivElement>(null)
-
-  // Where playback was the last time we heard, and when that was.
-  const clock = useRef({ posMs: 0, atMs: 0, playing: false })
-  clock.current = { posMs: time * 1000, atMs: performance.now(), playing }
-
-  const song = { title, artist, album, duration }
+  const shown = useRef(-1)
 
   useEffect(() => {
-    setState(lyricsFor(song))
-    return onLyrics(() => setState(lyricsFor(song)))
-    // Re-asked per song, not per render; the fields below are the whole identity of one.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const song = { title, artist, album, duration }
+    const read = () => setState(lyricsFor(song))
+    read()
+    return onLyrics(read)
   }, [title, artist, album, duration])
 
   const lines = state.status === 'ready' ? state.lines : null
 
+  // `time` only arrives a few times a second, or once a second from another app, so between
+  // updates a timer set for the next line's start turns it over on the beat.
   useEffect(() => {
     if (!lines) return
-    const stack = stackRef.current
+    const from = performance.now()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const turn = () => {
+      const pos = time * 1000 + (playing ? performance.now() - from : 0)
+      const i = indexAt(lines, pos)
+      setIndex(i)
+      const next = lines[i + 1]
+      if (playing && next) timer = setTimeout(turn, Math.max(16, next.atMs - pos))
+    }
+    turn()
+    return () => clearTimeout(timer)
+  }, [lines, time, playing])
+
+  useEffect(() => {
     const view = viewRef.current
-    if (!stack || !view) return
-
-    const items = Array.from(stack.children) as HTMLElement[]
-    // Someone who has asked for less motion still wants the words, just not the glide, so
-    // every line lands the way a seek does.
+    if (!lines || !view || !following) return
+    const settle = (smooth: boolean) => {
+      const line = view.querySelectorAll<HTMLElement>('.lyrics-line')[index]
+      if (line) view.scrollTo?.({ top: line.offsetTop - view.clientHeight * REST, behavior: smooth ? 'smooth' : 'auto' })
+    }
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    const scroll = new Spring()
-    const emphasis = lines.map(() => new Spring())
-    let shown = -1
-    let last = 0
-    let frame = 0
+    // Opening the screen or seeking lands on the line; only a step to the next one glides.
+    settle(!reduced && shown.current >= 0 && Math.abs(index - shown.current) <= 2)
+    shown.current = index
 
-    // Centres come from layout, and the size change is a transform, so growing the current
-    // line never reflows the ones under it.
-    const centres = () => items.map((el) => el.offsetTop + el.offsetHeight / 2)
-    let centre = centres()
-    const remeasure = new ResizeObserver(() => {
-      centre = centres()
+    // Rotating the phone rewraps every line, so find the current one again.
+    let width = view.clientWidth
+    let height = view.clientHeight
+    const resized = new ResizeObserver(() => {
+      if (view.clientWidth === width && view.clientHeight === height) return
+      width = view.clientWidth
+      height = view.clientHeight
+      settle(false)
     })
-    remeasure.observe(stack)
+    resized.observe(view)
+    return () => resized.disconnect()
+  }, [lines, index, following])
 
-    const tick = (now: number) => {
-      frame = requestAnimationFrame(tick)
-      const dt = last === 0 ? 0 : now - last
-      last = now
-
-      const c = clock.current
-      const posMs = c.posMs + (c.playing ? now - c.atMs : 0)
-      const index = indexAt(lines, posMs)
-      // A seek or a new song should land, not scroll through everything in between.
-      const jump = reduced || shown < 0 || Math.abs(index - shown) > 2
-      shown = index
-
-      for (let i = 0; i < emphasis.length; i += 1) {
-        const goal = i === index ? 1 : 0
-        if (jump || Math.abs(i - index) > 4) emphasis[i].snap(goal)
-        else {
-          emphasis[i].target = goal
-          emphasis[i].step(dt)
-        }
-      }
-
-      if (jump) scroll.snap(centre[index] ?? 0)
-      else {
-        scroll.target = centre[index] ?? 0
-        scroll.step(dt)
-      }
-
-      stack.style.transform = `translateY(${view.clientHeight / 2 - scroll.value}px)`
-      for (let i = 0; i < items.length; i += 1) {
-        // Only the handful of lines around the current one can be seen; skip the rest so a
-        // six-minute song with 90 lines still costs nothing per frame.
-        if (Math.abs(i - index) > 5) {
-          if (items[i].style.opacity !== '0') items[i].style.opacity = '0'
-          continue
-        }
-        const e = Math.min(Math.max(emphasis[i].value, 0), 1)
-        // Fade with distance from the centre as well, so lines dissolve at the edges rather
-        // than being chopped off by the mask.
-        const d = Math.abs(centre[i] - scroll.value)
-        const edge = Math.min(Math.max(1 - d / (view.clientHeight / 2), 0), 1)
-        items[i].style.opacity = String((0.4 + 0.6 * e) * edge)
-        items[i].style.transform = `scale(${0.9 + 0.1 * e})`
-      }
-    }
-
-    frame = requestAnimationFrame(tick)
-    return () => {
-      cancelAnimationFrame(frame)
-      remeasure.disconnect()
-    }
-  }, [lines])
-
-  if (state.status !== 'ready') {
+  if (!lines) {
     const note =
       state.status === 'loading'
         ? 'Finding lyrics'
         : state.status === 'none'
           ? 'No timed lyrics for this song'
           : 'Lyrics need an internet connection'
-    return (
-      <div className={`np-lyrics ${className}`.trim()}>
-        <p className="muted small np-lyrics-note">{note}</p>
-      </div>
-    )
+    return <p className="muted lyrics-note">{note}</p>
   }
 
+  const letGo = () => setFollowing(false)
   return (
-    <div className={`np-lyrics ${className}`.trim()} ref={viewRef} aria-label="Lyrics" role="region">
-      <div className="np-lyrics-stack" ref={stackRef}>
-        {/* Each line is a real button so it can be tapped to jump there, and reached by
-            keyboard. Without a seek it stays a button but disabled, which keeps the element
-            count and ordering the same as what the rAF loop walks. */}
-        {state.lines.map((line, i) => (
+    <div className="lyrics">
+      <div className="lyrics-view" ref={viewRef} role="region" aria-label="Lyrics" onTouchMove={letGo} onWheel={letGo}>
+        {lines.map((line, i) => (
           <button
             type="button"
-            className="np-lyrics-line"
+            className={`lyrics-line ${i === index ? 'on' : ''}`}
             key={`${line.atMs}-${i}`}
+            aria-current={i === index || undefined}
             disabled={!onSeek}
-            onClick={onSeek ? () => onSeek(line.atMs / 1000) : undefined}
+            onClick={() => {
+              onSeek?.(line.atMs / 1000)
+              setFollowing(true)
+            }}
           >
             {line.text}
           </button>
         ))}
       </div>
+      {!following && (
+        <button className="pill pill-on lyrics-follow" onClick={() => setFollowing(true)}>
+          Follow song
+        </button>
+      )}
     </div>
   )
 }

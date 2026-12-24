@@ -8,7 +8,6 @@ import { useSwipe } from './gestures'
 import { haptic } from '../native/haptics'
 import { fmtTime } from './format'
 import { IconDown, IconHeart, IconLyrics, IconMoon, IconNext, IconPause, IconPlay, IconPrev, IconQueue, IconRepeat, IconShuffle } from './icons'
-import Lyrics from './Lyrics'
 import TrackList from './TrackList'
 import Visualizer from './Visualizer'
 
@@ -77,12 +76,11 @@ const SLEEP_OPTIONS: { label: string; value: number | 'track' | null }[] = [
   { label: 'End of track', value: 'track' },
 ]
 
-export default function NowPlaying({ onClose }: { onClose: () => void }) {
+export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void; onLyrics: () => void }) {
   const p = usePlayer()
   const np = useNowPlaying(800)
   const [showQueue, setShowQueue] = useState(false)
   const [showSleep, setShowSleep] = useState(false)
-  const [showLyrics, setShowLyrics] = useState(false)
   const [scrub, setScrub] = useState<number | null>(null)
   const [, tick] = useState(0)
   const g = useGestures()
@@ -117,7 +115,7 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className={`np ${showLyrics && !showQueue ? 'np-lyric-mode' : ''}`.trim()}
+      className="np"
       role="dialog"
       aria-label="Now playing"
       style={dy && !showQueue ? { transform: `translateY(${dy}px)`, opacity: 1 - dy / 600, transition: 'none' } : undefined}
@@ -145,32 +143,6 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
           <h2 className="label">Up next</h2>
           <TrackList songs={p.queue} />
         </div>
-      ) : showLyrics ? (
-        // YouTube Music's arrangement: the song shrinks to a strip at the top and the words
-        // take everything between it and the controls, big enough to read at arm's length.
-        <>
-          <div className="np-lyrics-top">
-            <DitherImage src={np.cover} grid={64} className="np-art np-art-small" alt={np.album} />
-            <div className="np-text">
-              <h1 className="np-title">{np.title}</h1>
-              <p className="muted">{np.artist}</p>
-            </div>
-            {x22 && (
-              <button className={`icon-btn ${song.starred ? 'liked' : ''}`} onClick={() => void p.toggleLike()} aria-label={song.starred ? 'Unlike' : 'Like'}>
-                <IconHeart filled={!!song.starred} />
-              </button>
-            )}
-          </div>
-          <Lyrics
-            title={np.title}
-            artist={np.artist}
-            album={np.album}
-            duration={np.duration}
-            time={scrub ?? np.time}
-            playing={np.playing}
-            onSeek={np.canSeek ? sourceActions.seek : undefined}
-          />
-        </>
       ) : (
         <div
           className="np-art-wrap"
@@ -184,9 +156,9 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      {!showQueue && !showLyrics && x22 && <Visualizer playing={np.playing} className="np-viz" />}
+      {!showQueue && x22 && <Visualizer playing={np.playing} className="np-viz" />}
 
-      <div className="np-meta" hidden={showLyrics && !showQueue}>
+      <div className="np-meta">
         <div className="np-text">
           <h1 className="np-title">{np.title}</h1>
           <p className="muted">{np.artist}</p>
@@ -260,11 +232,7 @@ export default function NowPlaying({ onClose }: { onClose: () => void }) {
           <button className={`pill ${sleepLeft ? 'pill-on' : ''}`} onClick={() => setShowSleep((v) => !v)}>
             <IconMoon width={16} height={16} /> {sleepLeft ? `Sleep · ${sleepLeft}` : 'Sleep timer'}
           </button>
-          <button
-            className={`pill ${showLyrics ? 'pill-on' : ''}`}
-            onClick={() => setShowLyrics((v) => !v)}
-            aria-pressed={showLyrics}
-          >
+          <button className="pill" onClick={onLyrics}>
             <IconLyrics width={16} height={16} /> Lyrics
           </button>
         </div>

@@ -10,6 +10,7 @@ import DynamicAccent from './ui/DynamicAccent'
 import Home from './ui/Home'
 import Import from './ui/Import'
 import Library from './ui/Library'
+import LyricsScreen from './ui/LyricsScreen'
 import MiniPlayer from './ui/MiniPlayer'
 import Nav, { type TabId } from './ui/Nav'
 import NowPlaying from './ui/NowPlaying'
@@ -25,6 +26,7 @@ export default function App() {
   const closeConnect = useUi((s) => s.closeConnect)
   const [tab, setTab] = useState<TabId>('home')
   const [playerOpen, setPlayerOpen] = useState(false)
+  const [lyricsOpen, setLyricsOpen] = useState(false)
   const [libraryVersion, setLibraryVersion] = useState(0)
 
   useEffect(() => {
@@ -44,9 +46,10 @@ export default function App() {
     bindBackButton()
   }, [])
 
-  // Android back: sheet → Now Playing → inner screens → Home tab → background (never exit).
+  // Android back: sheet → Lyrics → Now Playing → inner screens → Home tab → background (never exit).
   useBack(tab !== 'home', () => setTab('home'))
   useBack(playerOpen, () => setPlayerOpen(false))
+  useBack(lyricsOpen, () => setLyricsOpen(false))
   useBack(connectOpen, closeConnect)
 
   useEffect(() => {
@@ -81,7 +84,8 @@ export default function App() {
       </div>
       {!playerOpen && <MiniPlayer onOpen={() => setPlayerOpen(true)} />}
       <Nav tab={tab} onTab={setTab} />
-      {playerOpen && <NowPlaying onClose={() => setPlayerOpen(false)} />}
+      {playerOpen && !lyricsOpen && <NowPlaying onClose={() => setPlayerOpen(false)} onLyrics={() => setLyricsOpen(true)} />}
+      {lyricsOpen && <LyricsScreen onClose={() => setLyricsOpen(false)} />}
       {connectOpen && (
         <div className="sheet" role="dialog" aria-label="Connect homelab">
           <ConnectHomelab onDone={closeConnect} onSkip={closeConnect} skipLabel="Cancel" />
