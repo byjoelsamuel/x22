@@ -1,5 +1,6 @@
 package dev.x22.player;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
@@ -7,6 +8,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.net.Uri;
 
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -31,17 +33,43 @@ final class CoverArt {
     private CoverArt() {}
 
     static Bitmap load(String url, boolean dither) {
+        Bitmap src = download(url);
+        return src == null ? null : render(src, dither);
+    }
+
+    // The last address looked up, so a cover that can't be read isn't fetched over and over.
+    private static String lastUri;
+    private static Bitmap lastBitmap;
+
+    /** A cover another app points to: shared from the phone (content://) or on the web (https only). */
+    static synchronized Bitmap fromUri(Context ctx, String address) {
+        if (address == null || address.isEmpty()) return null;
+        if (address.equals(lastUri)) return lastBitmap;
+        Bitmap b = null;
+        if (address.startsWith("https://")) {
+            b = download(address);
+        } else if (address.startsWith("content://")) {
+            try (InputStream in = ctx.getContentResolver().openInputStream(Uri.parse(address))) {
+                b = BitmapFactory.decodeStream(in);
+            } catch (Exception ignored) {
+                // Not shared with x22.
+            }
+        }
+        lastUri = address;
+        lastBitmap = b;
+        return b;
+    }
+
+    private static Bitmap download(String url) {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             if (conn.getResponseCode() != 200) return null;
-            Bitmap src;
             try (InputStream in = conn.getInputStream()) {
-                src = BitmapFactory.decodeStream(in);
+                return BitmapFactory.decodeStream(in);
             }
-            return src == null ? null : render(src, dither);
         } catch (Exception e) {
             return null;
         } finally {

@@ -57,12 +57,13 @@ final class ExternalMedia implements MediaSessionManager.OnActiveSessionsChanged
     private boolean started;
     private MediaController controller;
     private volatile Listener listener;
-    private String artKey;
+    // Written on the io thread only, so a late cover can't land on the next song.
+    private volatile String artKey;
     private volatile String artDataUrl;
 
     private final MediaController.Callback callback = new MediaController.Callback() {
-        @Override public void onMetadataChanged(MediaMetadata metadata) { changed(); }
-        @Override public void onPlaybackStateChanged(PlaybackState state) { changed(); }
+        @Override public void onMetadataChanged(MediaMetadata metadata) { changed(true); }
+        @Override public void onPlaybackStateChanged(PlaybackState state) { changed(false); }
         @Override public void onSessionDestroyed() { setController(null); refreshSessions(); }
     };
 
@@ -77,6 +78,11 @@ final class ExternalMedia implements MediaSessionManager.OnActiveSessionsChanged
 
     void setListener(Listener l) {
         listener = l;
+    }
+
+    /** Forget `l`, unless a newer screen has already taken over. */
+    void clearListener(Listener l) {
+        if (listener == l) listener = null;
     }
 
     /** Begin following sessions. Safe to call repeatedly. */
@@ -144,10 +150,12 @@ final class ExternalMedia implements MediaSessionManager.OnActiveSessionsChanged
         if (controller != null && next != null && controller.getSessionToken().equals(next.getSessionToken())) return;
         if (controller != null) controller.unregisterCallback(callback);
         controller = next;
-        artKey = null;
-        artDataUrl = null;
+        io.execute(() -> {
+            artKey = null;
+            artDataUrl = null;
+        });
         if (controller != null) controller.registerCallback(callback, main);
-        changed();
+        changed(true);
         // The experimental EQ follows the followed app's audio session when it has one.
         io.execute(() -> ExternalEq.get(ctx).apply());
     }
@@ -163,7 +171,12 @@ final class ExternalMedia implements MediaSessionManager.OnActiveSessionsChanged
 
     // ── State ─────────────────────────────────────────────────────────
 
-    private void changed() {
+    /**
+     * Report the followed app's state. Apps such as YouTube Music often send a song's title
+     * first and its cover a moment later (or with the previous song's cover still attached), so
+     * the cover is looked at again on every metadata update, not only when the title changes.
+     */
+    private void changed(boolean metadataChanged) {
         final MediaController c = controller;
         final JSObject state = snapshot(c, false);
         final MediaMetadata meta = c == null ? null : c.getMetadata();
@@ -171,14 +184,17 @@ final class ExternalMedia implements MediaSessionManager.OnActiveSessionsChanged
             + "|" + meta.getString(MediaMetadata.METADATA_KEY_ARTIST);
 
         io.execute(() -> {
-            boolean newArt = key != null && !key.equals(artKey);
+            boolean newSong = key != null && !key.equals(artKey);
             // Also needed when taking the widget back from x22's own player.
-            Bitmap art = newArt || !NowPlayingStore.isExternal(ctx) ? artwork(meta) : null;
+            boolean look = newSong || metadataChanged || artDataUrl == null || !NowPlayingStore.isExternal(ctx);
+            Bitmap art = look ? artwork(meta) : null;
+            String url = art == null ? null : dataUrl(art);
+            boolean newArt = newSong || (key != null && url != null && !url.equals(artDataUrl));
             if (newArt) {
                 artKey = key;
-                artDataUrl = art == null ? null : dataUrl(art);
+                artDataUrl = url;
             }
-            updateWidget(state, art, newArt);
+            updateWidget(state, newArt || !NowPlayingStore.isExternal(ctx) ? art : null, newArt);
             Listener l = listener;
             if (l != null) {
                 // Artwork (~30 KB) travels only when it changes; artKey tells JS when to swap it.
@@ -206,7 +222,9 @@ final class ExternalMedia implements MediaSessionManager.OnActiveSessionsChanged
         boolean playing = isPlaying(s);
         o.put("playing", playing);
         if (s != null) {
-            long age = SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime();
+            // 0 means the app never said when; treating that as "at boot" would add hours.
+            long at = s.getLastPositionUpdateTime();
+            long age = at > 0 ? SystemClock.elapsedRealtime() - at : 0;
             o.put("position", Math.max(0, s.getPosition()));
             o.put("updatedAt", System.currentTimeMillis() - age);
             o.put("speed", s.getPlaybackSpeed());
@@ -274,11 +292,15 @@ final class ExternalMedia implements MediaSessionManager.OnActiveSessionsChanged
 
     // ── Helpers ───────────────────────────────────────────────────────
 
-    private static Bitmap artwork(MediaMetadata m) {
+    private Bitmap artwork(MediaMetadata m) {
         if (m == null) return null;
         Bitmap b = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if (b == null) b = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if (b == null) b = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+        // Some apps only give an address for the cover instead of the picture itself.
+        if (b == null) b = CoverArt.fromUri(ctx, m.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI));
+        if (b == null) b = CoverArt.fromUri(ctx, m.getString(MediaMetadata.METADATA_KEY_ART_URI));
+        if (b == null) b = CoverArt.fromUri(ctx, m.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI));
         return b;
     }
 

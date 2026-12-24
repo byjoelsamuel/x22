@@ -32,7 +32,7 @@ public class ExternalMediaPlugin extends Plugin implements ExternalMedia.Listene
 
     @Override
     protected void handleOnDestroy() {
-        media.setListener(null);
+        media.clearListener(this);
     }
 
     @Override
