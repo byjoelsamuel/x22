@@ -17,7 +17,7 @@ export const GESTURE_ACTIONS: { id: GestureAction; name: string }[] = [
   { id: 'next', name: 'Next track' },
   { id: 'prev', name: 'Previous track' },
   { id: 'like', name: 'Like' },
-  { id: 'art', name: 'Dither on / off' },
+  { id: 'art', name: 'Dither the cover' },
 ]
 
 export interface CustomPreset {
@@ -40,7 +40,7 @@ export interface SettingsState {
   mono: boolean
   ditherBits: 0 | 16 | 24
   volume: number
-  /** 0 = original file (lossless). Otherwise transcode to Opus at this kbps. */
+  /** 0 = original file (lossless). Otherwise transcode (see transcodeFormat) at this kbps. */
   maxBitRate: number
   matchSampleRate: boolean
   theme: 'system' | 'dark' | 'light'
@@ -50,6 +50,8 @@ export interface SettingsState {
   dynamicColor: boolean
   /** Pastel dithered artwork (otherwise the original cover). */
   ditherArt: boolean
+  /** Dither the big cover in the player too. */
+  ditherPlayer: boolean
   /** Experimental: apply the EQ to other apps (Android DynamicsProcessing). */
   eqOtherApps: boolean
   /** Experimental: run the page up behind the status bar and around the camera cutout. */
@@ -59,6 +61,8 @@ export interface SettingsState {
   lastUpdateCheck: number | null
   /** First-run welcome finished (or skipped). */
   onboarded: boolean
+  /** The iPhone "Add to Home Screen" tip was dismissed. */
+  installHintSeen: boolean
   /** Earbud-style gestures on the Now Playing artwork. */
   gestures: { tap: GestureAction; doubleTap: GestureAction; tripleTap: GestureAction; hold: GestureAction }
 
@@ -92,9 +96,11 @@ export const useSettings = create<SettingsState>()(
       matchSampleRate: true,
       theme: 'system',
       ditherArt: true,
+      ditherPlayer: false,
       dynamicColor: true,
       visualizer: true,
       onboarded: false,
+      installHintSeen: false,
       autoUpdateCheck: true,
       lastUpdateCheck: null,
       eqOtherApps: false,

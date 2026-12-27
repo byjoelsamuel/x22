@@ -17,12 +17,19 @@ export default function Visualizer({ playing, rows = 5, className = '' }: { play
     const ctx = c.getContext('2d')
     if (!ctx) return
     const style = getComputedStyle(document.documentElement)
-    const accent = style.getPropertyValue('--dyn').trim() || '#c9b8f0'
-    const dim = style.getPropertyValue('--line').trim() || '#2a2a2a'
+    let accent = ''
+    let dim = ''
     let raf = 0
+    let frame = 0
 
     const draw = () => {
-      raf = requestAnimationFrame(draw)
+      // Paused bars don't move, so don't keep the phone awake redrawing them.
+      if (playing) raf = requestAnimationFrame(draw)
+      // The accent colour follows the cover, which can load after the song starts.
+      if (frame++ % 30 === 0) {
+        accent = style.getPropertyValue('--dyn').trim() || '#c9b8f0'
+        dim = style.getPropertyValue('--line').trim() || '#2a2a2a'
+      }
       const levels = playing ? getEngine().spectrum.read() : new Array(BAR_COUNT).fill(0)
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       const w = c.clientWidth
@@ -45,7 +52,12 @@ export default function Visualizer({ playing, rows = 5, className = '' }: { play
       }
     }
     draw()
-    return () => cancelAnimationFrame(raf)
+    const redraw = () => !playing && draw()
+    window.addEventListener('resize', redraw)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('resize', redraw)
+    }
   }, [playing, rows, on])
 
   if (!on) return null

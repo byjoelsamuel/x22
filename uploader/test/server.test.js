@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import http from 'node:http'
 import fs from 'node:fs/promises'
 import os from 'node:os'
+import net from 'node:net'
 import path from 'node:path'
 
 let music, fakeNavidrome, server, base
@@ -84,4 +85,53 @@ test('youtube routes require a Navidrome login and explain a missing key', async
   })
   assert.equal(r.status, 501)
   assert.match((await r.json()).error, /YOUTUBE_API_KEY/)
+})
+
+/** Send raw bytes; resolves with the status line, or '' if the server never answered. */
+function raw(text, { hangUp = false } = {}) {
+  return new Promise((resolve) => {
+    let reply = ''
+    const c = net.connect(server.address().port, '127.0.0.1', () => {
+      c.write(text)
+      if (hangUp) setTimeout(() => c.destroy(), 150)
+    })
+    c.on('data', (d) => {
+      reply += d
+      c.destroy()
+    })
+    c.on('error', () => {})
+    c.on('close', () => resolve(reply.split('\r\n')[0]))
+  })
+}
+const LOGIN = 'X-Subsonic-User: joel\r\nX-Subsonic-Token: good\r\nX-Subsonic-Salt: s\r\n'
+const MULTIPART = `POST /api/upload HTTP/1.1\r\nHost: x\r\n${LOGIN}Content-Type: multipart/form-data; boundary=b\r\n`
+
+test('odd addresses get an answer instead of crashing the server', async () => {
+  for (const target of ['//', '///', '/%', '/\\', '*', 'http://[']) {
+    assert.match(await raw(`GET ${target} HTTP/1.1\r\nHost: x\r\n\r\n`), /^HTTP\/1\.1 40[04]/, target)
+  }
+  assert.equal((await fetch(`${base}/api/health`)).status, 200)
+})
+
+test('a malformed upload is refused once and the server carries on', async () => {
+  assert.match(await raw(`${MULTIPART}Content-Length: 5\r\n\r\nhello`), /^HTTP\/1\.1 400/)
+  assert.equal((await fetch(`${base}/api/health`)).status, 200)
+})
+
+test('an upload cut off midway leaves nothing behind', async () => {
+  const part = `--b\r\nContent-Disposition: form-data; name="f"; filename="cut.flac"\r\n\r\n${'x'.repeat(5000)}`
+  await raw(`${MULTIPART}Content-Length: 99999\r\n\r\n${part}`, { hangUp: true })
+  await new Promise((r) => setTimeout(r, 300))
+  assert.deepEqual(await fs.readdir(path.join(music, '.x22-tmp')), [])
+  await assert.rejects(fs.access(path.join(music, 'Uploads', 'Unsorted', 'cut.flac')))
+})
+
+test('start-up clears old half-uploads and nothing else', async () => {
+  const { cleanTemp } = await import('../src/server.js')
+  const tmp = path.join(music, '.x22-tmp')
+  await fs.writeFile(path.join(tmp, crypto.randomUUID()), 'half')
+  await fs.writeFile(path.join(tmp, 'keep.txt'), 'mine')
+  await cleanTemp()
+  assert.deepEqual(await fs.readdir(tmp), ['keep.txt'])
+  await fs.rm(path.join(tmp, 'keep.txt'))
 })

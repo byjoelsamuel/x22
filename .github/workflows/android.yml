@@ -13,11 +13,15 @@ on:
         required: false
 
 permissions:
-  contents: write # publish GitHub Releases
+  contents: read # only the publish job below may write
 
 jobs:
   apk:
     runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.ver.outputs.release }}
+      tag: ${{ steps.ver.outputs.tag }}
+      name: ${{ steps.ver.outputs.name }}
     defaults:
       run:
         working-directory: web
@@ -42,6 +46,8 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then TAG="$GITHUB_REF_NAME"; else TAG="$INPUT_TAG"; fi
           if [[ -n "$TAG" ]]; then
             [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag must look like v1.2.3, got '$TAG'"; exit 1; }
+            NOTES="$GITHUB_WORKSPACE/.github/releases/$TAG.md"
+            [ -f "$NOTES" ] || { echo "::error::Missing .github/releases/$TAG.md"; exit 1; }
             echo "release=true" >> "$GITHUB_OUTPUT"
             echo "tag=$TAG" >> "$GITHUB_OUTPUT"
             echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
@@ -67,7 +73,7 @@ jobs:
           name: x22-debug-${{ steps.ver.outputs.name }}
           path: web/android/app/build/outputs/apk/debug/app-debug.apk
 
-      # ── Releases: signed APK on the Releases page ──────────────────────────
+      # ── Releases: signed APK, handed to the publish job ──────────────────────────
       - name: Signed release APK
         if: steps.ver.outputs.release == 'true'
         working-directory: web/android
@@ -88,22 +94,36 @@ jobs:
           # Fixed name so releases/latest/download/x22-android.apk always works.
           mv app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/x22-android.apk"
 
-      - name: Release notes
-        if: steps.ver.outputs.release == 'true'
-        id: notes
-        working-directory: .
-        run: |
-          NOTES=".github/releases/${{ steps.ver.outputs.tag }}.md"
-          [ -f "$NOTES" ] || { echo "::error::Missing $NOTES"; exit 1; }
-          echo "path=$NOTES" >> "$GITHUB_OUTPUT"
-
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
         if: steps.ver.outputs.release == 'true'
         with:
-          tag_name: ${{ steps.ver.outputs.tag }}
-          target_commitish: ${{ github.sha }}
-          name: x22 ${{ steps.ver.outputs.name }}
-          body_path: ${{ steps.notes.outputs.path }}
-          files: ${{ runner.temp }}/x22-android.apk
-          generate_release_notes: false
-          make_latest: true
+          name: x22-android
+          path: ${{ runner.temp }}/x22-android.apk
+          if-no-files-found: error
+
+  # Runs no project code and no third-party actions, so nothing else ever holds write access.
+  publish:
+    needs: apk
+    if: needs.apk.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # publish GitHub Releases
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.apk.outputs.tag }}
+      NAME: ${{ needs.apk.outputs.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: x22-android
+          path: dist
+      - name: Publish release
+        run: |
+          APK=dist/x22-android.apk
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "x22 $NAME" \
+              --notes-file ".github/releases/$TAG.md" --latest
+          fi

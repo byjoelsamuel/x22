@@ -107,3 +107,42 @@ export const IconLyrics = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="17" cy="14" r="2.2" />
   </svg>
 )
+export const IconMore = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8 12h.01M12 12h.01M16 12h.01" strokeWidth={2.4} />
+  </svg>
+)
+
+// The player's large, solid transport buttons. The stroke only rounds their corners.
+const solid = (width: number, height: number) => ({
+  width,
+  height,
+  viewBox: `0 0 ${width} ${height}`,
+  fill: 'currentColor',
+  stroke: 'currentColor',
+  strokeWidth: 5,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+})
+export const IconBackward = () => (
+  <svg {...solid(60, 36)}>
+    <path d="M27 3v30L3 18zM57 3v30L33 18z" />
+  </svg>
+)
+export const IconForward = () => (
+  <svg {...solid(60, 36)}>
+    <path d="M3 3v30l24-15zM33 3v30l24-15z" />
+  </svg>
+)
+export const IconPauseBig = () => (
+  <svg {...solid(40, 54)} stroke="none">
+    <rect width="16" height="54" rx="4" />
+    <rect x="24" width="16" height="54" rx="4" />
+  </svg>
+)
+export const IconPlayBig = () => (
+  <svg {...solid(48, 54)}>
+    <path d="M7 4v46l37-23z" />
+  </svg>
+)

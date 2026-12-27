@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { useAuth } from './state/auth'
@@ -85,4 +85,105 @@ test('lyrics are a screen of their own, and back returns to the player', () => {
   act(() => void handleBack())
   expect(screen.queryByRole('dialog', { name: 'Lyrics screen' })).toBeNull()
   expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy()
+})
+
+function openPlayer() {
+  useSettings.setState({ onboarded: true })
+  useAuth.setState({ creds })
+  usePlayer.setState({ queue: [{ id: 's1', title: 'Song', artist: 'Band' }, { id: 's2', title: 'Second' }], index: 0, time: 0, duration: 100 })
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: /open player|now playing/i }))
+}
+
+test("the player keeps its extras in a menu, and back closes one layer at a time", () => {
+  openPlayer()
+  expect(screen.queryByRole('button', { name: /^Shuffle/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'More' }))
+  for (const name of [/^Like/, /^Shuffle/, /^Repeat/, /^Up next/, '30 min']) expect(screen.getByRole('button', { name })).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: /^Up next/ }))
+  expect(screen.getByText('Second')).toBeTruthy()
+  act(() => void handleBack())
+  expect(screen.queryByText('Second')).toBeNull()
+  act(() => void handleBack())
+  expect(screen.queryByRole('dialog', { name: 'Player menu' })).toBeNull()
+  expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy()
+})
+
+test('dragging the progress bar seeks once, on release, and never closes the player', () => {
+  const seek = vi.spyOn(usePlayer.getState(), 'seek').mockImplementation(() => {})
+  openPlayer()
+  const bar = screen.getByRole('slider', { name: 'Seek' }).parentElement!
+  bar.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 44, right: 200, bottom: 44, x: 0, y: 0 }) as DOMRect
+  // jsdom has no PointerEvent, and drops the coordinates of a made-up one.
+  const pointer = (type: string, clientX: number, clientY: number) => fireEvent(bar, new MouseEvent(type, { bubbles: true, clientX, clientY }))
+  pointer('pointerdown', 20, 10)
+  pointer('pointermove', 100, 200)
+  expect(seek).not.toHaveBeenCalled()
+  pointer('pointerup', 100, 200)
+  expect(seek.mock.calls).toEqual([[50]])
+  expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy()
+})
+
+/** A pretend Navidrome with one album. */
+function fakeNavidrome() {
+  const album = { id: 'al1', name: 'First Album', artist: 'Band', song: [{ id: 's1', title: 'Opening Song' }] }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      Response.json({ 'subsonic-response': { status: 'ok', album, albumList2: { album: String(url).includes('getAlbumList2') ? [album] : [] } } }),
+    ),
+  )
+}
+
+test('Library keeps your place while you visit another tab, and back still works inside it', async () => {
+  fakeNavidrome()
+  useSettings.setState({ onboarded: true })
+  useAuth.setState({ creds })
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }))
+  fireEvent.click(await screen.findByRole('button', { name: /First Album/ }))
+  expect(await screen.findByText('Opening Song')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+  expect(screen.queryByRole('heading', { name: 'First Album' })).toBeNull() // hidden, not on top
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }))
+  expect(screen.getByRole('heading', { name: 'First Album' })).toBeTruthy()
+
+  act(() => void handleBack()) // album → list, not straight to Home
+  expect(screen.getByRole('heading', { name: 'Library' })).toBeTruthy()
+  act(() => void handleBack())
+  expect(screen.getByText('Sound mode')).toBeTruthy()
+})
+
+test('tapping the open tab again returns to its first screen', async () => {
+  fakeNavidrome()
+  useSettings.setState({ onboarded: true })
+  useAuth.setState({ creds })
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }))
+  fireEvent.click(await screen.findByRole('button', { name: /First Album/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Library' }))
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Library' })).toBeTruthy())
+})
+
+test('on an iPhone Home Screen app, a swipe from the left edge goes back', () => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')
+  Object.defineProperty(navigator, 'standalone', { value: true, configurable: true })
+  try {
+    useSettings.setState({ onboarded: true })
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    const swipe = (from: number) => {
+      fireEvent.touchStart(document, { touches: [{ clientX: from, clientY: 300 }] })
+      fireEvent.touchEnd(document, { changedTouches: [{ clientX: from + 120, clientY: 305 }] })
+    }
+    swipe(150) // middle of the screen: nothing
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy()
+    swipe(5)
+    expect(screen.queryByRole('heading', { name: 'Settings' })).toBeNull()
+  } finally {
+    vi.restoreAllMocks()
+    Reflect.deleteProperty(navigator, 'standalone')
+  }
 })

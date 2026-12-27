@@ -35,6 +35,9 @@ public class PlaybackService extends Service {
 
     private MediaSessionCompat session;
     private boolean foreground;
+    private boolean started;
+    private boolean stopRequested;
+    private boolean destroyed;
 
     /** Reflect the stored state: start when playback begins, refresh when already running. */
     static void sync(Context ctx) {
@@ -83,10 +86,19 @@ public class PlaybackService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         refresh(true);
+        synchronized (this) {
+            running = this;
+            started = true;
+            // Stopped, or the queue was cleared, before Android got round to starting us.
+            if (stopRequested || NowPlayingStore.title(this).isEmpty()) shutdown();
+            stopRequested = false;
+        }
         return START_NOT_STICKY;
     }
 
-    void refresh(boolean fromStart) {
+    /** Called from the plugin's worker thread too, hence synchronized with onDestroy(). */
+    synchronized void refresh(boolean fromStart) {
+        if (destroyed) return;
         boolean playing = NowPlayingStore.isPlaying(this);
         Bitmap cover = NowPlayingStore.loadCover(this);
 
@@ -151,7 +163,14 @@ public class PlaybackService extends Service {
         }
     }
 
-    void shutdown() {
+    synchronized void shutdown() {
+        // Android kills the app if a foreground service stops before it has shown its
+        // notification, so wait for onStartCommand() to do that first.
+        if (!started) {
+            stopRequested = true;
+            return;
+        }
+        if (running == this) running = null; // the next song starts a fresh service
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         foreground = false;
         stopSelf();
@@ -167,8 +186,11 @@ public class PlaybackService extends Service {
 
     @Override
     public void onDestroy() {
-        running = null;
-        if (session != null) session.release();
+        synchronized (this) {
+            destroyed = true;
+            if (running == this) running = null;
+            if (session != null) session.release();
+        }
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm != null) nm.cancel(NOTIFICATION_ID);
         super.onDestroy();

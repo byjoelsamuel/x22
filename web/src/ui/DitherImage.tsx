@@ -8,13 +8,16 @@ interface Props {
   /** Pixel grid resolution. Lower = chunkier dither. */
   grid?: number
   className?: string
+  /** Dither or not; follows the "Dithered artwork" setting when left out. */
+  dither?: boolean
 }
 
 /** Cover art rendered as a pastel, Bayer-dithered pixel image. */
-export default function DitherImage({ src, alt = '', grid = 96, className }: Props) {
+export default function DitherImage({ src, alt = '', grid = 96, className, dither }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
-  const enabled = useSettings((s) => s.ditherArt)
+  const setting = useSettings((s) => s.ditherArt)
+  const enabled = dither ?? setting
 
   useEffect(() => {
     setFailed(false)

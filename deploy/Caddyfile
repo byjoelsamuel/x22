@@ -18,6 +18,9 @@ https:// {
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		# Only x22's own scripts run here. Other sources stay open for covers, lyrics and fonts.
+		Content-Security-Policy "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 		-Server
 	}
 
@@ -36,7 +39,7 @@ https:// {
 
 	handle {
 		root * /srv
-		@sw path /sw.js /registerSW.js /manifest.webmanifest /index.html
+		@sw path /sw.js /manifest.webmanifest /index.html
 		header @sw Cache-Control "no-cache"
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
 		try_files {path} /index.html

@@ -47,6 +47,7 @@ export class AudioEngine {
   private readonly watchdog = new StallWatchdog()
   /** Bumped on every play(); a superseded attempt stops itself instead of starting. */
   private playToken = 0
+  private unlocked = false
   /** Spectrum tap for the visualizer (reads the final mix; does not alter it). */
   readonly spectrum = new Spectrum()
 
@@ -112,7 +113,7 @@ export class AudioEngine {
     el.addEventListener('error', () => {
       if (el !== this.current || !el.src) return
       // Through the EQ graph first; if that element can't load the stream, try the safe one.
-      if (viaWebAudio && !this.safeActive) return this.fallBackToSafe(el.src)
+      if (viaWebAudio && !this.safeActive) return this.fallBackToSafe(el.src, el.currentTime)
       this.watchdog.cancel()
       this.events.onError?.(mediaError(el.error, el.src))
     })
@@ -130,10 +131,24 @@ export class AudioEngine {
     return this.ctx?.sampleRate ?? null
   }
 
+  /**
+   * iPhone only lets an <audio> element start by itself (the next song, the no-EQ fallback)
+   * once it has been touched during a tap. The first tap on Play unlocks all of them.
+   */
+  private unlock() {
+    if (this.unlocked) return
+    this.unlocked = true
+    for (const el of [...this.els, this.safe]) if (!el.src) el.load()
+    // iOS 17+: this is music, so ignore the mute switch and keep going when the screen locks.
+    const session = (navigator as { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'playback'
+  }
+
   /** Create the AudioContext (must happen during a user gesture). */
   private async ensureContext(preferredRate?: number) {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') await this.ctx.resume()
+      // "suspended", or "interrupted" on iPhone after a call or Siri.
+      if (this.ctx.state !== 'running') await this.ctx.resume()
       return
     }
     let ctx: AudioContext
@@ -146,6 +161,10 @@ export class AudioEngine {
       ctx = new AudioContext({ latencyHint: 'playback' }) // device refused that rate
     }
     this.ctx = ctx
+    // Back from a call or another app: wake the EQ graph, or the song runs on in silence.
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !this.current.paused && ctx.state !== 'running') void ctx.resume().catch(() => {})
+    })
     this.input = ctx.createGain()
     this.preamp = ctx.createGain()
     this.volume = ctx.createGain()
@@ -249,26 +268,32 @@ export class AudioEngine {
 
   /** Load and play a track. `sampleRate` is used once, to open the context at the source rate. */
   async play(url: string, opts: { sampleRate?: number; startAt?: number } = {}) {
+    // Taken before anything is awaited, so the newest tap always wins.
+    const token = ++this.playToken
+    this.unlock()
     this.leaveSafe()
     this.events.onNotice?.(null)
     try {
       await this.ensureContext(opts.sampleRate)
     } catch {
       // No usable Web Audio on this device: play without the EQ.
-      return this.fallBackToSafe(url, opts.startAt)
+      if (token === this.playToken) this.fallBackToSafe(url, opts.startAt)
+      return
     }
-    const token = ++this.playToken
+    if (token !== this.playToken) return
     const el = this.current
     if (this.standby.src === url) {
       // Already preloaded (the usual case when you press Next) — swap to it.
       this.active = 1 - this.active
-    } else if (el.src !== url) {
-      el.src = url
+    } else if (el.src !== url || el.error) {
+      el.src = url // also reloads after a network error
     }
     const target = this.current
     // Silence everything else first, or the outgoing track keeps playing underneath.
     this.pauseAllExcept(target)
-    if (opts.startAt) target.currentTime = opts.startAt
+    // A song that was loaded earlier may still sit where it was left.
+    const from = opts.startAt ?? 0
+    if (target.currentTime !== from) target.currentTime = from
     this.events.onBuffering?.(true)
     this.watchdog.arm(() => this.fallBackToSafe(url, opts.startAt))
     try {
@@ -322,12 +347,20 @@ export class AudioEngine {
   }
 
   async resume() {
+    const el = this.current
+    if (el.error) return this.play(el.src, { startAt: el.currentTime }) // e.g. Wi-Fi came back
+    const token = ++this.playToken
+    this.unlock()
     await this.ensureContext()
-    await this.current.play().catch(() => {})
+    if (token === this.playToken) await this.current.play().catch(() => {})
   }
 
   pause() {
+    // Also calls off a start that is still loading, which would otherwise begin on its own later.
+    this.playToken++
+    this.watchdog.cancel()
     this.current.pause()
+    this.events.onBuffering?.(false)
   }
 
   seek(t: number) {
@@ -336,6 +369,8 @@ export class AudioEngine {
   }
 
   stop() {
+    this.playToken++
+    this.nextUrl = null
     this.leaveSafe()
     this.watchdog.cancel()
     for (const el of this.els) {
@@ -361,10 +396,15 @@ export class AudioEngine {
     const sb = this.standby
     if (this.nextUrl && sb.src === this.nextUrl) {
       this.active = 1 - this.active
+      const url = this.nextUrl
       this.nextUrl = null
-      this.playToken++
+      const token = ++this.playToken
       this.pauseAllExcept(sb)
-      void sb.play()
+      if (sb.currentTime) sb.currentTime = 0
+      this.watchdog.arm(() => this.fallBackToSafe(url))
+      sb.play().catch((e: Error) => {
+        if (e.name !== 'AbortError' && token === this.playToken) this.fallBackToSafe(url)
+      })
       this.events.onEnded?.(true)
     } else {
       this.events.onEnded?.(false)

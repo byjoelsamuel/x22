@@ -12,9 +12,10 @@ type Handler = { id: number; run: () => void }
 const stack: Handler[] = []
 let nextId = 1
 
-export function pushBack(run: () => void): () => void {
+export function pushBack(run: () => void, base = false): () => void {
   const h = { id: nextId++, run }
-  stack.push(h)
+  if (base) stack.unshift(h)
+  else stack.push(h)
   return () => {
     const i = stack.findIndex((x) => x.id === h.id)
     if (i >= 0) stack.splice(i, 1)
@@ -31,16 +32,16 @@ export function handleBack(): boolean {
 
 export const backDepth = () => stack.length
 
-/** Register `onBack` while `active` is true. */
-export function useBack(active: boolean, onBack: () => void) {
+/** Register `onBack` while `active` is true. `base` handlers only run when nothing else is left. */
+export function useBack(active: boolean, onBack: () => void, base = false) {
   const ref = useRef(onBack)
   useEffect(() => {
     ref.current = onBack
   })
   useEffect(() => {
     if (!active) return
-    return pushBack(() => ref.current())
-  }, [active])
+    return pushBack(() => ref.current(), base)
+  }, [active, base])
 }
 
 let bound = false
@@ -55,6 +56,7 @@ export function bindBackButton() {
   }
   // Browser / PWA: keep one history entry so Back lands here first.
   if (typeof window === 'undefined') return
+  history.scrollRestoration = 'manual' // screens put the scroll back themselves
   history.pushState({ x22: true }, '')
   window.addEventListener('popstate', () => {
     if (handleBack()) history.pushState({ x22: true }, '')

@@ -9,6 +9,7 @@ import { activeFilters, currentMode, effectivePreamp, SOUND_MODES, useSettings }
 import DitherImage from './DitherImage'
 import EqCurve from './EqCurve'
 import { fmtDb } from './format'
+import InstallHint from './InstallHint'
 import SourceChip from './SourceChip'
 import { UpdateBanner } from './Updates'
 
@@ -17,6 +18,7 @@ export default function Home({ onOpenPlayer }: { onOpenPlayer?: () => void }) {
   const np = useNowPlaying(300)
   const canControlApps = useExternal((e) => e.available && e.granted)
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
   const connected = useAuth((a) => !!a.creds)
   const openConnect = useUi((u) => u.openConnect)
   const filters = activeFilters(s)
@@ -27,8 +29,13 @@ export default function Home({ onOpenPlayer }: { onOpenPlayer?: () => void }) {
 
   async function shuffleAll() {
     setBusy(true)
+    setFailed(null)
     try {
-      usePlayer.getState().playQueue(await api().randomSongs(80))
+      const songs = await api().randomSongs(80)
+      if (!songs.length) setFailed('Your library is empty')
+      usePlayer.getState().playQueue(songs)
+    } catch {
+      setFailed('Could not reach your homelab')
     } finally {
       setBusy(false)
     }
@@ -54,6 +61,7 @@ export default function Home({ onOpenPlayer }: { onOpenPlayer?: () => void }) {
       </header>
 
       <UpdateBanner />
+      <InstallHint />
 
       <section className="card hero" onClick={np ? onOpenPlayer : undefined}>
         <DitherImage src={np?.cover} className="hero-art" alt={np?.album} />
@@ -102,6 +110,7 @@ export default function Home({ onOpenPlayer }: { onOpenPlayer?: () => void }) {
                   </button>
                 )}
               </div>
+              {failed && <span className="error small">{failed}</span>}
             </>
           )}
         </div>

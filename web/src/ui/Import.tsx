@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { uploaderHealth, uploadFile, type UploadResult } from '../api/uploader'
 import { api, useAuth } from '../state/auth'
+import { useTab } from '../state/tabs'
 import ConnectCard from './ConnectCard'
 import PlaylistImport from './PlaylistImport'
 import { IconUpload } from './icons'
@@ -47,16 +48,20 @@ function ImportTabs({ onLibraryChanged }: { onLibraryChanged: () => void }) {
       ))}
     </div>
   )
-  return tab === 'files' ? (
-    <Uploader onLibraryChanged={onLibraryChanged} tabs={tabs} />
-  ) : (
-    <div className="page">
-      <header className="page-head">
-        <h1 className="dot page-title">Import</h1>
-      </header>
-      {tabs}
-      <PlaylistImport />
-    </div>
+  // Files stays mounted behind Playlists, so switching doesn't lose a running upload.
+  return (
+    <>
+      <div hidden={tab !== 'files'}>
+        <Uploader onLibraryChanged={onLibraryChanged} tabs={tabs} />
+      </div>
+      <div className="page" hidden={tab !== 'playlists'}>
+        <header className="page-head">
+          <h1 className="dot page-title">Import</h1>
+        </header>
+        {tabs}
+        <PlaylistImport onCreated={onLibraryChanged} visible={tab === 'playlists'} />
+      </div>
+    </>
   )
 }
 
@@ -69,9 +74,10 @@ function Uploader({ onLibraryChanged, tabs }: { onLibraryChanged: () => void; ta
   const [summary, setSummary] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
+  const { visit } = useTab()
   useEffect(() => {
     void uploaderHealth(creds).then((h) => setOnline(h.ok))
-  }, [creds])
+  }, [creds, visit])
 
   function add(files: FileList | File[]) {
     const audio = Array.from(files).filter((f) => AUDIO.test(f.name))

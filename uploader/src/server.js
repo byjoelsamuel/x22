@@ -37,6 +37,12 @@ const tmpRoot = path.join(config.musicDir, '.x22-tmp') // same file system → a
 
 // ── Auth ────────────────────────────────────────────────────────────────
 const verified = new Map() // key → expiry
+function remember(key) {
+  const now = Date.now()
+  for (const [k, expiry] of verified) if (expiry <= now) verified.delete(k)
+  verified.set(key, now + 10 * 60_000)
+}
+
 async function checkAuth(req) {
   const u = req.headers['x-subsonic-user']
   const t = req.headers['x-subsonic-token']
@@ -45,7 +51,7 @@ async function checkAuth(req) {
   if (config.allowedUsers.length && !config.allowedUsers.includes(u)) {
     return { ok: false, status: 403, message: 'This user may not upload' }
   }
-  const key = `${u}:${t}:${s}`
+  const key = JSON.stringify([u, t, s]) // unambiguous, unlike joining with a separator
   if ((verified.get(key) ?? 0) > Date.now()) return { ok: true, user: u }
   const q = new URLSearchParams({ u, t, s, v: '1.16.1', c: 'x22-uploader', f: 'json' })
   try {
@@ -55,7 +61,7 @@ async function checkAuth(req) {
   } catch {
     return { ok: false, status: 502, message: 'Cannot reach Navidrome' }
   }
-  verified.set(key, Date.now() + 10 * 60_000)
+  remember(key)
   return { ok: true, user: u }
 }
 
@@ -72,6 +78,7 @@ function cors(req, res) {
 }
 
 function json(res, status, body) {
+  if (res.headersSent || res.destroyed) return // already answered, or the client has gone
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
   res.end(JSON.stringify(body))
 }
@@ -88,11 +95,14 @@ async function fileAway(tmpFile, originalName, ext) {
   const dest = safeJoin(uploadRoot, rel)
   await fsp.mkdir(path.dirname(dest), { recursive: true })
   try {
-    await fsp.link(tmpFile, dest) // fails if it exists → no overwrite race
+    await fsp.link(tmpFile, dest).catch((e) => {
+      if (e.code !== 'EPERM' && e.code !== 'EXDEV' && e.code !== 'ENOTSUP') throw e
+      return fsp.copyFile(tmpFile, dest, fs.constants.COPYFILE_EXCL) // no hard links on this disk
+    })
   } catch (e) {
+    // Both ways refuse to overwrite an existing file.
     if (e.code === 'EEXIST') return { status: 'skipped', reason: 'Already in library', path: rel }
-    if (e.code !== 'EPERM' && e.code !== 'EXDEV' && e.code !== 'ENOTSUP') throw e
-    await fsp.copyFile(tmpFile, dest, fs.constants.COPYFILE_EXCL)
+    throw e
   }
   await fsp.chmod(dest, 0o644).catch(() => {})
   return { status: 'saved', path: path.join(config.uploadSubdir, rel), title: tags?.title, artist: tags?.albumartist || tags?.artist }
@@ -136,12 +146,23 @@ function handleUpload(req, res) {
     )
   })
 
+  let failed = false
+  busboy.on('error', () => {
+    failed = true
+    req.unpipe(busboy)
+    req.resume()
+  })
+  // 'close' follows both a normal finish and an error, so the reply is only ever sent here.
   busboy.on('close', async () => {
     const files = await Promise.all(jobs)
+    if (failed) return json(res, 400, { error: 'Malformed upload' })
     for (const f of files) console.log(`[upload] ${f.status.padEnd(8)} ${f.name}${f.path ? ` → ${f.path}` : ''}`)
     json(res, 200, { files })
   })
-  busboy.on('error', () => json(res, 400, { error: 'Malformed upload' }))
+  // The phone lost Wi-Fi or the app was closed: stop, so the half-written temp file is removed.
+  req.on('close', () => {
+    if (!req.complete) busboy.destroy(new Error('Upload interrupted'))
+  })
   req.pipe(busboy)
 }
 
@@ -182,41 +203,57 @@ async function handleYoutube(req, res, url) {
 }
 
 // ── Server ──────────────────────────────────────────────────────────────
+async function handle(req, res) {
+  cors(req, res)
+  let url
+  try {
+    url = new URL(`http://x${req.url}`)
+  } catch {
+    return json(res, 400, { error: 'Bad request' })
+  }
+  if (req.method === 'OPTIONS') return res.writeHead(204).end()
+  if (req.method === 'GET' && url.pathname === '/api/health') {
+    return json(res, 200, {
+      ok: true,
+      uploadDir: config.uploadSubdir,
+      maxFileMB: config.maxFileBytes / 1048576,
+      youtube: youtube.configured,
+    })
+  }
+  const isUpload = req.method === 'POST' && url.pathname === '/api/upload'
+  if (!isUpload && !url.pathname.startsWith('/api/youtube/')) return json(res, 404, { error: 'Not found' })
+
+  const auth = await checkAuth(req)
+  if (!auth.ok) {
+    req.resume()
+    return json(res, auth.status, { error: auth.message })
+  }
+  return isUpload ? handleUpload(req, res) : handleYoutube(req, res, url)
+}
+
 export function createServer() {
-  return http.createServer(async (req, res) => {
-    cors(req, res)
-    const url = new URL(req.url, 'http://x')
-    if (req.method === 'OPTIONS') return res.writeHead(204).end()
-    if (req.method === 'GET' && url.pathname === '/api/health') {
-      return json(res, 200, {
-        ok: true,
-        uploadDir: config.uploadSubdir,
-        maxFileMB: config.maxFileBytes / 1048576,
-        youtube: youtube.configured,
-      })
-    }
-    if (req.method === 'POST' && url.pathname === '/api/upload') {
-      const auth = await checkAuth(req)
-      if (!auth.ok) {
-        req.resume()
-        return json(res, auth.status, { error: auth.message })
-      }
-      return handleUpload(req, res)
-    }
-    if (url.pathname.startsWith('/api/youtube/')) {
-      const auth = await checkAuth(req)
-      if (!auth.ok) {
-        req.resume()
-        return json(res, auth.status, { error: auth.message })
-      }
-      return handleYoutube(req, res, url)
-    }
-    json(res, 404, { error: 'Not found' })
+  const server = http.createServer((req, res) => {
+    // One bad request must never take the whole server down.
+    handle(req, res).catch((e) => {
+      console.error('request failed', e)
+      json(res, 500, { error: 'Something went wrong' })
+    })
   })
+  // Node cuts requests off after 5 minutes by default, too short for a big FLAC on slow Wi-Fi.
+  server.requestTimeout = 2 * 60 * 60_000
+  return server
+}
+
+/** Remove half-written uploads left behind by a crash or power cut. */
+export async function cleanTemp() {
+  await fsp.mkdir(tmpRoot, { recursive: true })
+  for (const name of await fsp.readdir(tmpRoot)) {
+    if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(name)) await fsp.rm(path.join(tmpRoot, name), { force: true })
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  await fsp.mkdir(tmpRoot, { recursive: true })
+  await cleanTemp()
   await fsp.mkdir(uploadRoot, { recursive: true })
   createServer().listen(config.port, config.host, () => {
     console.log(`x22 uploader on ${config.host}:${config.port} → ${uploadRoot} (navidrome ${config.navidrome})`)

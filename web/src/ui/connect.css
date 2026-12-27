@@ -4,7 +4,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 32px 16px;
+  padding: calc(32px + var(--sa-top)) calc(16px + var(--sa-right)) calc(32px + var(--sa-bottom)) calc(16px + var(--sa-left));
   gap: 4px;
 }
 .login-icon { border-radius: 24px; image-rendering: pixelated; }

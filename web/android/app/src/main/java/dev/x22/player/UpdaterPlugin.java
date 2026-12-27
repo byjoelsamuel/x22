@@ -24,6 +24,7 @@ import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 
 /**
  * In-app updates: download the release APK from GitHub, verify its SHA-256 against the
@@ -34,6 +35,8 @@ import java.util.concurrent.Executors;
 public class UpdaterPlugin extends Plugin {
 
     private static final String APK = "x22-update.apk";
+    private static final Pattern RELEASE_URL =
+        Pattern.compile("https://github\\.com/byjoelsamuel/x22/releases/download/v[0-9]+\\.[0-9]+\\.[0-9]+/x22-android\\.apk");
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
     private File apkFile() {
@@ -47,9 +50,15 @@ public class UpdaterPlugin extends Plugin {
     public void download(PluginCall call) {
         final String url = call.getString("url");
         final String sha256 = call.getString("sha256");
-        final long expected = call.getLong("size", 0L);
-        if (url == null || !url.startsWith("https://github.com/byjoelsamuel/x22/releases/download/")) {
+        final Double size = call.getDouble("size", 0d);
+        final long expected = size == null ? 0 : size.longValue();
+        // The exact shape of a release download: no "..", query or other way out of it.
+        if (url == null || !RELEASE_URL.matcher(url).matches()) {
             call.reject("Refusing to download from an unexpected address");
+            return;
+        }
+        if (sha256 == null || !sha256.toLowerCase(Locale.ROOT).matches("[0-9a-f]{64}")) {
+            call.reject("This release has no checksum, so x22 can't verify it. Get it from the Releases page.");
             return;
         }
         io.execute(() -> {
@@ -82,9 +91,7 @@ public class UpdaterPlugin extends Plugin {
                     }
                 }
                 String actual = hex(digest.digest());
-                if (sha256 != null && !sha256.isEmpty() && !sha256.toLowerCase(Locale.ROOT).equals(actual)) {
-                    //noinspection ResultOfMethodCallIgnored
-                    out.delete();
+                if (!sha256.toLowerCase(Locale.ROOT).equals(actual)) {
                     throw new Exception("Download was corrupted (checksum mismatch) — try again");
                 }
                 JSObject r = new JSObject();
@@ -92,6 +99,9 @@ public class UpdaterPlugin extends Plugin {
                 r.put("sha256", actual);
                 call.resolve(r);
             } catch (Exception e) {
+                // Never leave a partial or unverified file where install() would pick it up.
+                //noinspection ResultOfMethodCallIgnored
+                out.delete();
                 call.reject(e.getMessage() != null ? e.getMessage() : "Download failed");
             } finally {
                 if (conn != null) conn.disconnect();

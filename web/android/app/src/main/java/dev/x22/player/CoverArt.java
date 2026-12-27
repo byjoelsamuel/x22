@@ -1,5 +1,6 @@
 package dev.x22.player;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
@@ -7,6 +8,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.net.Uri;
 
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -31,17 +33,31 @@ final class CoverArt {
     private CoverArt() {}
 
     static Bitmap load(String url, boolean dither) {
+        Bitmap src = download(url);
+        return src == null ? null : render(src, dither);
+    }
+
+    /** A cover another app points to: shared from the phone (content://) or on the web (https only). Slow. */
+    static Bitmap fromUri(Context ctx, String address) {
+        if (address.startsWith("https://")) return download(address);
+        if (!address.startsWith("content://")) return null;
+        try (InputStream in = ctx.getContentResolver().openInputStream(Uri.parse(address))) {
+            return BitmapFactory.decodeStream(in);
+        } catch (Exception e) {
+            return null; // not shared with x22
+        }
+    }
+
+    private static Bitmap download(String url) {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             if (conn.getResponseCode() != 200) return null;
-            Bitmap src;
             try (InputStream in = conn.getInputStream()) {
-                src = BitmapFactory.decodeStream(in);
+                return BitmapFactory.decodeStream(in);
             }
-            return src == null ? null : render(src, dither);
         } catch (Exception e) {
             return null;
         } finally {

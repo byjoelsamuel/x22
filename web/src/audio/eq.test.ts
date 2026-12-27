@@ -78,3 +78,10 @@ describe('EQ for other apps', () => {
     expect(balanceDb(-1)).toEqual([0, -60])
   })
 })
+
+test('a broken profile file cannot push extreme or invalid values into the EQ', () => {
+  const p = parseAutoEq('Preamp: 900 dB\nFilter 1: ON PK Fc . Hz Gain 300 dB Q 0\nFilter 2: ON PK Fc 90 Hz Gain 2 dB Q 1')
+  expect(p.preamp).toBe(20)
+  expect(p.filters[0]).toEqual({ type: 'peaking', freq: 1000, gain: 30, q: 0.1 })
+  expect(Number.isFinite(responseDb(p.filters, 500))).toBe(true)
+})

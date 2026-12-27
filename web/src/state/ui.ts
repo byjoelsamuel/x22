@@ -18,8 +18,10 @@ export const useUi = create<UiState>()((set) => ({
 
 /** Forget the homelab: stop homelab playback and clear its queue. */
 export function disconnectHomelab() {
-  getEngine().stop()
-  usePlayer.getState().setSleep(null)
   usePlayer.setState({ queue: [], index: -1, playing: false, time: 0, duration: 0, error: null })
+  usePlayer.getState().setSleep(null)
+  getEngine().stop()
+  // Covers are cached under addresses that carry the login token.
+  if ('caches' in globalThis) void caches.delete('covers')
   useAuth.getState().setCreds(null)
 }
