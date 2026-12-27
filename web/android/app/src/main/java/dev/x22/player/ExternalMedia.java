@@ -35,6 +35,8 @@ import java.util.concurrent.Executors;
 final class ExternalMedia implements MediaSessionManager.OnActiveSessionsChangedListener {
 
     static final String YT_MUSIC = "com.google.android.apps.youtube.music";
+    // Sharp enough for the full-screen player; never scaled up.
+    private static final int MAX_COVER = 720;
 
     interface Listener {
         void onExternalChanged(JSObject state);
@@ -201,7 +203,7 @@ final class ExternalMedia implements MediaSessionManager.OnActiveSessionsChanged
             updateWidget(state, newArt || !NowPlayingStore.isExternal(ctx) ? art : null, newArt);
             Listener l = listener;
             if (l != null) {
-                // Artwork (~30 KB) travels only when it changes; artKey tells JS when to swap it.
+                // Artwork (up to ~120 KB) travels only when it changes; artKey tells JS when to swap it.
                 state.put("artKey", artKey);
                 if (newArt) state.put("art", artDataUrl);
                 main.post(() -> l.onExternalChanged(state));
@@ -326,7 +328,7 @@ final class ExternalMedia implements MediaSessionManager.OnActiveSessionsChanged
     }
 
     private static String dataUrl(Bitmap b) {
-        int size = 300;
+        int size = Math.min(MAX_COVER, Math.min(b.getWidth(), b.getHeight()));
         int s = Math.min(b.getWidth(), b.getHeight());
         Bitmap sq = Bitmap.createBitmap(b, (b.getWidth() - s) / 2, (b.getHeight() - s) / 2, s, s);
         Bitmap small = Bitmap.createScaledBitmap(sq, size, size, true);

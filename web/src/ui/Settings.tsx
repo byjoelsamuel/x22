@@ -126,6 +126,9 @@ export default function Settings() {
         <Row label="Dithered artwork" hint="Pastel pixel-dither on cover art">
           <Switch on={s.ditherArt} onChange={(v) => s.set({ ditherArt: v })} label="Dithered artwork" />
         </Row>
+        <Row label="Dither the player's cover" hint="Off shows the original artwork full size">
+          <Switch on={s.ditherPlayer} onChange={(v) => s.set({ ditherPlayer: v })} label="Dither the player's cover" />
+        </Row>
       </section>
 
       <section className="card">
@@ -176,7 +179,7 @@ export default function Settings() {
             <Switch on={s.edgeToEdge} onChange={(v) => s.set({ edgeToEdge: v })} label="Draw behind the notch" />
           </Row>
         )}
-        <Row label="Visualizer" hint="Bars in the player and on the home-screen widget">
+        <Row label="Visualizer" hint="Bars in the player's menu and on the home-screen widget">
           <Switch on={s.visualizer} onChange={(v) => s.set({ visualizer: v })} label="Visualizer" />
         </Row>
       </section>

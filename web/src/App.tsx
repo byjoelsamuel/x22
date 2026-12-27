@@ -65,14 +65,14 @@ export default function App() {
     else document.documentElement.dataset.theme = theme
     // The browser / iPhone status bar takes the page's background colour.
     const paint = () => {
-      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
+      const bg = playerOpen ? '#15161d' : getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
       if (bg) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg)
     }
     paint()
     const light = window.matchMedia?.('(prefers-color-scheme: light)')
     light?.addEventListener('change', paint)
     return () => light?.removeEventListener('change', paint)
-  }, [theme])
+  }, [theme, playerOpen])
 
   // Drives the --sa-top override in index.css. An attribute rather than an inline style
   // because the native shell writes the raw insets inline, and inline always wins.

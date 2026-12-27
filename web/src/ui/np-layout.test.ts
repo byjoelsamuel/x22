@@ -6,16 +6,18 @@ import { expect, test } from 'vitest'
 // Read from disk: Vitest swaps a stylesheet import for an empty string, ?raw included.
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
 const css = read('src/ui/app.css')
+const player = read('src/ui/player.css')
 
 // jsdom does no layout, so these pin the rules that make Now Playing fit any screen.
 test('the cover is sized from the room around it, with a plain fallback', () => {
-  expect(css).toMatch(/@supports \(width: 1cqw\)[\s\S]*container-type: size[\s\S]*min\(100cqw, 100cqh\)/)
-  // Landscape puts the cover in a grid column, where size containment would collapse it.
-  expect(css).toMatch(/\.np > \.np-art-wrap \{[^}]*container-type: normal/)
+  expect(player).toMatch(/\.np-art-wrap \{[^}]*container-type: size/)
+  expect(player).toMatch(/\.np-art \{ width: 100%;[\s\S]*@supports \(width: 1cqw\) \{ \.np-art \{ width: min\(100cqw, 100cqh\)/)
+  // Size containment would collapse the cover sideways unless its box has a size of its own.
+  expect(player).toMatch(/\.np > \.np-art-wrap \{[^}]*width: var\(--art\); height: var\(--art\)/)
 })
 
-test('landscape never centres the player off the top of the screen', () => {
-  expect(css).toMatch(/\n {2}\.np \{[^}]*align-content: safe center/)
+test('sideways, the cover never gets taller than the screen between the system bars', () => {
+  expect(player).toMatch(/--art: min\(calc\(var\(--vh\) - var\(--sa-top\) - var\(--sa-bottom\)/)
 })
 
 test('the Android app never registers the offline cache', () => {

@@ -1,0 +1,185 @@
+/* ── Now Playing ─────────────────────────────────────
+   Cover, title, three controls and a progress bar over the cover's own colours.
+   Everything else lives in the menu (.np-menu). Always light on dark, whatever the theme,
+   because the background comes from the artwork. */
+.np, .np-menu {
+  --text: #f1f2f6;
+  --muted: rgb(255 255 255 / 0.72);
+  --line: rgb(255 255 255 / 0.14);
+  --surface: rgb(255 255 255 / 0.09);
+  --surface-2: rgb(255 255 255 / 0.14);
+  color: var(--text);
+  color-scheme: dark;
+}
+
+.np {
+  --vh: 100vh;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 600px);
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  justify-content: center;
+  row-gap: clamp(12px, 3vh, 30px);
+  padding: calc(8px + var(--sa-top)) calc(26px + var(--sa-right)) calc(clamp(16px, 4vh, 40px) + var(--sa-bottom)) calc(26px + var(--sa-left));
+  background: #15161d;
+  touch-action: pinch-zoom;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+  animation: slide-up 0.25s ease-out;
+}
+@supports (height: 1dvh) { .np { --vh: 100dvh; } }
+
+/* The cover, blown up and blurred until only its colours are left. */
+.np-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 70% 0, color-mix(in srgb, var(--dyn) 30%, #15161d), #15161d);
+}
+.np-bg img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.5); filter: blur(56px) saturate(1.6) brightness(0.48); animation: np-bg-in 0.6s ease-out; }
+/* Keeps white text readable on a white cover. */
+.np-bg::after { content: ''; position: absolute; inset: 0; background: rgb(14 16 26 / 0.3); }
+@keyframes np-bg-in { from { opacity: 0; } }
+
+.np-top { display: flex; align-items: center; gap: 10px; }
+.np-top .icon-btn:first-child { margin: 0 auto 0 -10px; color: var(--muted); }
+.np-top .icon-btn:last-child { margin-right: -8px; }
+
+.np-art-wrap { position: relative; display: grid; place-items: center; container-type: size; touch-action: pinch-zoom; cursor: pointer; }
+.np-art { width: 100%; aspect-ratio: 1; border-radius: 14px; box-shadow: 0 18px 50px rgb(0 0 0 / 0.38); object-fit: cover; }
+@supports (width: 1cqw) { .np-art { width: min(100cqw, 100cqh); } }
+.np .dither-empty { background-color: rgb(255 255 255 / 0.06); }
+.np-flash {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 48px;
+  text-shadow: 0 2px 16px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+  animation: fade 0.6s ease-out forwards;
+}
+
+.np-meta { display: grid; gap: 2px; align-content: center; text-align: center; min-width: 0; }
+.np-title, .np-artist { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.np-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: break-word; font-size: clamp(24px, 3.8vh, 34px); font-weight: 700; line-height: 1.15; }
+.np-artist { white-space: nowrap; font-size: clamp(17px, 2.5vh, 22px); font-weight: 500; line-height: 1.3; color: var(--muted); }
+.np-status { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.np-status.error { color: #ffb3c1; }
+
+.np-controls { display: flex; align-items: center; justify-content: center; gap: clamp(18px, 6vw, 48px); }
+.np-controls button {
+  width: 76px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.2s;
+}
+.np-controls button:active { transform: scale(0.88); background: rgb(255 255 255 / 0.1); }
+
+/* Taller to the touch than it looks, and it thickens while you hold it. */
+.np-seek { min-width: 0; }
+.np-bar { position: relative; height: 44px; margin: -14px 0 -10px; display: grid; align-items: center; touch-action: none; cursor: pointer; }
+.np-bar[aria-disabled='true'] { pointer-events: none; }
+.np-track { height: 12px; border-radius: 99px; overflow: hidden; background: rgb(255 255 255 / 0.2); transition: height 0.15s ease; }
+.np-bar.held .np-track { height: 18px; }
+.np-fill { height: 100%; background: color-mix(in srgb, var(--dyn) 25%, #fff); }
+/* The real slider is for keyboards and screen readers; fingers use the bar. */
+.np-bar input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.np-bar:has(input:focus-visible) .np-track { outline: 2px solid var(--lav); outline-offset: 3px; }
+.np-times { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
+.np-times span:last-child { text-align: right; }
+.np-quality { font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: 0.04em; }
+
+/* Sideways: cover on the left, everything else beside it and exactly as tall. */
+@media (min-aspect-ratio: 5/4) {
+  .np {
+    --pad: clamp(18px, 9vh, 90px);
+    --art: min(calc(var(--vh) - var(--sa-top) - var(--sa-bottom) - 2 * var(--pad)), 42vw);
+    grid-template-columns: var(--art) minmax(0, 560px);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    align-content: center;
+    column-gap: clamp(28px, 5.5vw, 90px);
+    row-gap: clamp(4px, 2vh, 20px);
+    padding: calc(var(--pad) + var(--sa-top)) calc(clamp(24px, 4vw, 60px) + var(--sa-right)) calc(var(--pad) + var(--sa-bottom)) calc(clamp(24px, 4vw, 60px) + var(--sa-left));
+  }
+  .np > .np-top, .np > .np-meta, .np > .np-controls, .np > .np-seek { grid-column: 2; }
+  .np > .np-art-wrap { grid-column: 1; grid-row: 1 / -1; align-self: center; width: var(--art); height: var(--art); }
+  .np-top { margin-top: -8px; }
+  .np-title { font-size: clamp(22px, 8vh, 44px); }
+  .np-artist { font-size: clamp(16px, 5.4vh, 28px); }
+}
+@media (min-aspect-ratio: 5/4) and (max-height: 430px) {
+  .np-controls button { height: 60px; }
+  .np-bar { margin-top: -6px; }
+}
+/* No room for a second line: sideways phones and split screen. */
+@media (max-height: 480px) { .np-title { display: block; white-space: nowrap; } }
+/* Tablets and computers. */
+@media (min-width: 700px) and (min-height: 700px) {
+  .np-controls button { width: 104px; height: 96px; }
+  .np-controls svg { scale: 1.35; }
+  .np-title { font-size: 40px; }
+  .np-artist { font-size: 26px; }
+}
+
+/* ── The player's menu ───────────────────────────── */
+.np-scrim { position: fixed; inset: 0; z-index: 26; border: 0; background: rgb(0 0 0 / 0.45); animation: np-bg-in 0.2s ease-out; }
+.np-menu {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 27;
+  max-width: 520px;
+  max-height: min(86vh, 720px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 10px 18px calc(18px + var(--sa-bottom));
+  border-radius: 24px 24px 0 0;
+  background: #23252f;
+  box-shadow: 0 -10px 50px rgb(0 0 0 / 0.4);
+  transition: transform 0.2s ease;
+  animation: np-menu-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes np-menu-in { from { transform: translateY(100%); } }
+.np-menu .grabber { margin: 0 auto; }
+.np-menu-head { flex: none; display: flex; align-items: center; gap: 12px; touch-action: none; }
+.np-menu-head > .viz { flex: none; width: 64px; height: 30px; }
+.np-menu-art { width: 48px; height: 48px; flex: none; border-radius: 9px; object-fit: cover; }
+.np-menu-head strong, .np-menu-head .muted { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-menu-head strong { font-weight: 500; }
+.np-menu-body { overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: 14px; }
+.np-rows { border-radius: 16px; overflow: hidden; background: var(--surface); }
+.np-row {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.np-row:last-child { border-bottom: 0; }
+button.np-row { cursor: pointer; }
+button.np-row:active { background: var(--surface-2); }
+.np-row > .value { margin-left: auto; color: var(--muted); }
+.np-row.on > svg, .np-row.on > .value { color: var(--dyn); }
+.np-sleep { display: flex; flex-wrap: wrap; gap: 12px 8px; padding: 12px 16px 14px; }

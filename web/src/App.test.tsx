@@ -87,6 +87,44 @@ test('lyrics are a screen of their own, and back returns to the player', () => {
   expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy()
 })
 
+function openPlayer() {
+  useSettings.setState({ onboarded: true })
+  useAuth.setState({ creds })
+  usePlayer.setState({ queue: [{ id: 's1', title: 'Song', artist: 'Band' }, { id: 's2', title: 'Second' }], index: 0, time: 0, duration: 100 })
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: /open player|now playing/i }))
+}
+
+test("the player keeps its extras in a menu, and back closes one layer at a time", () => {
+  openPlayer()
+  expect(screen.queryByRole('button', { name: /^Shuffle/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'More' }))
+  for (const name of [/^Like/, /^Shuffle/, /^Repeat/, /^Up next/, '30 min']) expect(screen.getByRole('button', { name })).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: /^Up next/ }))
+  expect(screen.getByText('Second')).toBeTruthy()
+  act(() => void handleBack())
+  expect(screen.queryByText('Second')).toBeNull()
+  act(() => void handleBack())
+  expect(screen.queryByRole('dialog', { name: 'Player menu' })).toBeNull()
+  expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy()
+})
+
+test('dragging the progress bar seeks once, on release, and never closes the player', () => {
+  const seek = vi.spyOn(usePlayer.getState(), 'seek').mockImplementation(() => {})
+  openPlayer()
+  const bar = screen.getByRole('slider', { name: 'Seek' }).parentElement!
+  bar.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 44, right: 200, bottom: 44, x: 0, y: 0 }) as DOMRect
+  // jsdom has no PointerEvent, and drops the coordinates of a made-up one.
+  const pointer = (type: string, clientX: number, clientY: number) => fireEvent(bar, new MouseEvent(type, { bubbles: true, clientX, clientY }))
+  pointer('pointerdown', 20, 10)
+  pointer('pointermove', 100, 200)
+  expect(seek).not.toHaveBeenCalled()
+  pointer('pointerup', 100, 200)
+  expect(seek.mock.calls).toEqual([[50]])
+  expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy()
+})
+
 /** A pretend Navidrome with one album. */
 function fakeNavidrome() {
   const album = { id: 'al1', name: 'First Album', artist: 'Band', song: [{ id: 's1', title: 'Opening Song' }] }

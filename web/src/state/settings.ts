@@ -17,7 +17,7 @@ export const GESTURE_ACTIONS: { id: GestureAction; name: string }[] = [
   { id: 'next', name: 'Next track' },
   { id: 'prev', name: 'Previous track' },
   { id: 'like', name: 'Like' },
-  { id: 'art', name: 'Dither on / off' },
+  { id: 'art', name: 'Dither the cover' },
 ]
 
 export interface CustomPreset {
@@ -50,6 +50,8 @@ export interface SettingsState {
   dynamicColor: boolean
   /** Pastel dithered artwork (otherwise the original cover). */
   ditherArt: boolean
+  /** Dither the big cover in the player too. */
+  ditherPlayer: boolean
   /** Experimental: apply the EQ to other apps (Android DynamicsProcessing). */
   eqOtherApps: boolean
   /** Experimental: run the page up behind the status bar and around the camera cutout. */
@@ -94,6 +96,7 @@ export const useSettings = create<SettingsState>()(
       matchSampleRate: true,
       theme: 'system',
       ditherArt: true,
+      ditherPlayer: false,
       dynamicColor: true,
       visualizer: true,
       onboarded: false,
