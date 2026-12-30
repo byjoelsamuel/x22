@@ -3,6 +3,21 @@ import { Capacitor } from '@capacitor/core'
 /** True inside the Android APK (Capacitor), false in the browser / PWA. */
 export const isNative = () => Capacitor.isNativePlatform()
 
+/** What the Windows app offers its screens: desktop/preload.cjs. */
+export interface DesktopBridge {
+  version(): Promise<string>
+  setTheme(theme: 'system' | 'dark' | 'light'): Promise<void>
+  download(o: { url: string; sha256: string | null; size: number }): Promise<void>
+  install(): Promise<void>
+  onProgress(cb: (fraction: number) => void): () => void
+}
+
+/** Set inside the Windows app, null everywhere else. */
+export const desktop = () => (globalThis as { x22desktop?: DesktopBridge }).x22desktop ?? null
+
+/** An installed app that carries its own files, rather than a page the homelab serves. */
+export const isInstalledApp = () => isNative() || !!desktop()
+
 /** iPhone or iPad, in Safari or on the Home Screen. (iPads call themselves Macs.) */
 export const isIOS = () =>
   typeof navigator !== 'undefined' &&

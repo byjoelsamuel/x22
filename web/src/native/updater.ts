@@ -2,22 +2,23 @@ import { App as CapApp } from '@capacitor/app'
 import { registerPlugin } from '@capacitor/core'
 import { create } from 'zustand'
 import { useSettings } from '../state/settings'
-import { isNative } from './platform'
+import { desktop, isInstalledApp, isNative, type DesktopBridge } from './platform'
 
 export const RELEASES_API = 'https://api.github.com/repos/byjoelsamuel/x22/releases/latest'
 export const APK_NAME = 'x22-android.apk'
+export const EXE_NAME = 'x22-windows.exe'
 
 export interface Release {
   version: string // "1.3.0"
   notes: string
-  url: string // APK download
+  url: string // APK or Windows installer
   sha256: string | null
   size: number
   page: string
 }
 
 /** Pick out what x22 needs from GitHub's "latest release" JSON. */
-export function parseRelease(json: unknown): Release | null {
+export function parseRelease(json: unknown, file = desktop() ? EXE_NAME : APK_NAME): Release | null {
   const r = json as {
     tag_name?: string
     body?: string
@@ -27,7 +28,7 @@ export function parseRelease(json: unknown): Release | null {
     assets?: { name: string; browser_download_url: string; size: number; digest?: string | null }[]
   }
   if (!r?.tag_name || r.draft || r.prerelease) return null
-  const asset = r.assets?.find((a) => a.name === APK_NAME)
+  const asset = r.assets?.find((a) => a.name === file)
   if (!asset) return null
   const sha = asset.digest?.startsWith('sha256:') ? asset.digest.slice(7).toLowerCase() : null
   return {
@@ -51,11 +52,11 @@ export function isNewer(latest: string, current: string): boolean {
   return false
 }
 
-/** The version of the installed APK (from the signed build), or the web build's version. */
+/** The version of the installed app (set when the release is built), or the web build's version. */
 export async function installedVersion(): Promise<string> {
-  if (isNative()) {
+  if (isInstalledApp()) {
     try {
-      return (await CapApp.getInfo()).version
+      return (await desktop()?.version()) ?? (await CapApp.getInfo()).version
     } catch {
       /* fall through */
     }
@@ -109,9 +110,28 @@ export async function checkForUpdate(fetchImpl: typeof fetch = fetch): Promise<R
   }
 }
 
+/** Download the installer (checksum-verified by the desktop app) and run it; x22 closes and comes back updated. */
+async function installOnWindows(windows: DesktopBridge, latest: Release) {
+  const stop = windows.onProgress((progress) => useUpdate.setState({ progress }))
+  try {
+    useUpdate.setState({ phase: 'downloading', progress: 0, message: null })
+    await windows.download({ url: latest.url, sha256: latest.sha256, size: latest.size })
+    useUpdate.setState({ phase: 'installing' })
+    await windows.install()
+  } catch (e) {
+    // Electron puts the name of the call in front of the reason.
+    const reason = ((e as Error).message || '').replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
+    useUpdate.setState({ phase: 'error', message: reason || 'Update failed' })
+  } finally {
+    stop()
+  }
+}
+
 /** Download the APK (checksum-verified natively) and hand it to Android's installer. */
 export async function installUpdate(): Promise<void> {
   const latest = useUpdate.getState().latest
+  const windows = desktop()
+  if (latest && windows) return installOnWindows(windows, latest)
   if (!latest || !isNative()) return
   const sub = await plugin.addListener('progress', ({ fraction }) => useUpdate.setState({ progress: fraction }))
   try {
@@ -138,9 +158,9 @@ export async function installUpdate(): Promise<void> {
 
 const DAY = 24 * 60 * 60 * 1000
 
-/** Check once a day in the APK, if auto-check is on. */
+/** Check once a day in the installed apps, if auto-check is on. */
 export function bindUpdater() {
-  if (!isNative()) return
+  if (!isInstalledApp()) return
   void installedVersion().then((current) => useUpdate.setState({ current }))
   const s = useSettings.getState()
   if (s.autoUpdateCheck && Date.now() - (s.lastUpdateCheck ?? 0) > DAY) void checkForUpdate()

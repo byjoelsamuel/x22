@@ -26,7 +26,7 @@ const config = {
   allowedUsers: (env.ALLOWED_USERS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
   youtubeApiKey: env.YOUTUBE_API_KEY ?? '',
   youtubeApiBase: env.YOUTUBE_API_BASE || undefined,
-  corsOrigins: (env.CORS_ORIGINS ?? 'https://localhost,capacitor://localhost,http://localhost')
+  corsOrigins: (env.CORS_ORIGINS ?? 'https://localhost,capacitor://localhost,http://localhost,x22://app')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),

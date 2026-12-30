@@ -14,6 +14,7 @@ import Library from './ui/Library'
 import LyricsScreen from './ui/LyricsScreen'
 import MiniPlayer from './ui/MiniPlayer'
 import Nav, { type TabId } from './ui/Nav'
+import { desktop } from './native/platform'
 import NowPlaying from './ui/NowPlaying'
 import Onboarding from './ui/Onboarding'
 import Settings from './ui/Settings'
@@ -61,6 +62,7 @@ export default function App() {
   const tabInfo = (id: TabId) => ({ active: tab === id, visit: visits[id] ?? 0, reset: resets[id] ?? 0 })
 
   useEffect(() => {
+    void desktop()?.setTheme(theme) // the title bar follows
     if (theme === 'system') document.documentElement.removeAttribute('data-theme')
     else document.documentElement.dataset.theme = theme
     // The browser / iPhone status bar takes the page's background colour.
