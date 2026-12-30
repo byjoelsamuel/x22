@@ -5,12 +5,15 @@
 <h1 align="center">x22</h1>
 
 <p align="center">
-  A music player with a 10-band EQ, IEM tuning and a dithered pastel look, for Android and the browser.
+  A music player with a 10-band EQ, IEM tuning and a dithered pastel look, for Android, Windows and the browser.
 </p>
 
 <p align="center">
   <a href="https://github.com/byjoelsamuel/x22/releases/latest/download/x22-android.apk">
     <img alt="Download for Android" src="https://img.shields.io/badge/Download-Android%20APK-c9b8f0?style=for-the-badge&logo=android&logoColor=1a1626&labelColor=fff1ba" />
+  </a>
+  <a href="https://github.com/byjoelsamuel/x22/releases/latest/download/x22-windows.exe">
+    <img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows-bfe3d0?style=for-the-badge&labelColor=fff1ba" />
   </a>
   <br/>
   <sub><a href="https://github.com/byjoelsamuel/x22/releases">All releases</a></sub>
@@ -36,6 +39,13 @@
 2. *(Homelab only)* Install the mkcert CA on the phone (see [the certificate guide](deploy/certs/README.md)), then connect to `https://192.168.0.100`.
 
 **Widget:** long-press your home screen → *Widgets* → **x22 player**.
+
+## Windows app
+
+1. Download **x22-windows.exe** from the [latest release](https://github.com/byjoelsamuel/x22/releases/latest) and open it. If Windows says it protected your PC, choose *More info → Run anyway* (the app isn't signed with a paid certificate).
+2. Connect to your Navidrome with the address you use in the browser, e.g. `http://192.168.0.100:4533`.
+
+It plays your homelab in lossless with the EQ, and your keyboard's media keys work. Importing songs goes through the homelab's `https://` address instead, which needs the [mkcert CA](deploy/certs/README.md) on the PC.
 
 ## Set up the homelab (optional)
 
@@ -99,6 +109,7 @@ UPLOADER_URL=http://192.168.0.100:4600
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Dev server on your LAN |
+| `cd desktop && npm install && npm start` | The Windows app, from source |
 | `npm test` | Unit tests (web: Vitest, uploader: `node --test`) |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build + service worker |
@@ -107,7 +118,7 @@ UPLOADER_URL=http://192.168.0.100:4600
 <details>
 <summary><b>Publishing a release</b></summary>
 
-Add `.github/releases/vX.Y.Z.md`, then push the tag `vX.Y.Z`. CI builds the signed APK and publishes it. Signing needs four repository secrets, created once:
+Add `.github/releases/vX.Y.Z.md`, then push the tag `vX.Y.Z`. CI builds the signed APK and the Windows installer and publishes them. Signing needs four repository secrets, created once:
 
 ```bash
 keytool -genkey -v -keystore x22.jks -alias x22 -keyalg RSA -keysize 2048 -validity 10000
