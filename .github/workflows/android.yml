@@ -1,11 +1,13 @@
-name: Android
+# Builds the Android and Windows apps. Keep this file's name: Android's version code is this
+# workflow's run number, and a renamed workflow starts again at 1, which phones refuse to install.
+name: Apps
 
 on:
   push:
     branches: [main]
     tags: ['v*']
   pull_request:
-    paths: ['web/**', '.github/workflows/android.yml', '.github/releases/**']
+    paths: ['web/**', 'desktop/**', '.github/workflows/android.yml', '.github/releases/**']
   workflow_dispatch:
     inputs:
       tag:
@@ -101,9 +103,73 @@ jobs:
           path: ${{ runner.temp }}/x22-android.apk
           if-no-files-found: error
 
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - run: npm ci
+        working-directory: desktop
+      - run: npm test
+        working-directory: desktop
+
+      # Same version rule as the APK. The tag's shape and its notes are checked by the apk job.
+      - name: Build the installer
+        working-directory: desktop
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then TAG="$GITHUB_REF_NAME"; else TAG="$INPUT_TAG"; fi
+          VERSION="0.0.$GITHUB_RUN_NUMBER"
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then VERSION="${TAG#v}"; fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          npx electron-builder --win --publish never -c.extraMetadata.version="$VERSION"
+
+      # Install it like a person would, then connect, play, skip, close, reopen.
+      - name: Try the installed app
+        shell: pwsh
+        working-directory: desktop
+        env:
+          SHOTS: ${{ runner.temp }}/shots
+        run: |
+          New-Item -ItemType Directory -Force $env:SHOTS | Out-Null
+          Start-Process -Wait dist/x22-windows.exe -ArgumentList '/S'
+          $exe = "$env:LOCALAPPDATA/Programs/x22/x22.exe"
+          if (-not (Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Depth 1; throw 'x22.exe was not installed' }
+          $v = (Get-Item $exe).VersionInfo
+          "$($v.ProductName) $($v.ProductVersion)"
+          if (-not $v.ProductVersion.StartsWith($env:VERSION)) { throw "Expected version $env:VERSION" }
+          node smoke.js $exe
+          if ($LASTEXITCODE) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: x22-windows-screenshots
+          path: ${{ runner.temp }}/shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x22-windows
+          path: desktop/dist/x22-windows.exe
+          if-no-files-found: error
+
   # Runs no project code and no third-party actions, so nothing else ever holds write access.
   publish:
-    needs: apk
+    needs: [apk, windows]
     if: needs.apk.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -118,12 +184,16 @@ jobs:
         with:
           name: x22-android
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: x22-windows
+          path: dist
       - name: Publish release
         run: |
-          APK=dist/x22-android.apk
+          FILES=(dist/x22-android.apk dist/x22-windows.exe)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
+            gh release upload "$TAG" "${FILES[@]}" --clobber
           else
-            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "x22 $NAME" \
+            gh release create "$TAG" "${FILES[@]}" --target "$GITHUB_SHA" --title "x22 $NAME" \
               --notes-file ".github/releases/$TAG.md" --latest
           fi
