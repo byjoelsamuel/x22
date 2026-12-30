@@ -10,6 +10,7 @@ import DitherImage from './DitherImage'
 import EqCurve from './EqCurve'
 import { fmtDb } from './format'
 import InstallHint from './InstallHint'
+import Screen from './Screen'
 import SourceChip from './SourceChip'
 import { UpdateBanner } from './Updates'
 
@@ -52,15 +53,16 @@ export default function Home({ onOpenPlayer }: { onOpenPlayer?: () => void }) {
   }
 
   return (
-    <div className="page home">
-      <header className="home-head">
-        <span className="dot brand">x22</span>
+    <Screen
+      title="x22"
+      className="home"
+      actions={
         <span className="home-head-right">
           <SourceChip />
           {badge && <span className={`badge badge-${badge.tier}`}>{badge.label}</span>}
         </span>
-      </header>
-
+      }
+    >
       <UpdateBanner />
       <InstallHint />
 
@@ -246,7 +248,7 @@ export default function Home({ onOpenPlayer }: { onOpenPlayer?: () => void }) {
           />
         )}
       </section>
-    </div>
+    </Screen>
   )
 }
 

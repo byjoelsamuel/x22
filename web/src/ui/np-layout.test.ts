@@ -48,3 +48,14 @@ test('downloads are only accepted with a checksum, and only updates are shared',
   // getLong() silently returns the default for ordinary numbers.
   expect(read(`${android}java/dev/x22/player/NowPlayingPlugin.java`)).not.toMatch(/call\.getLong/)
 })
+
+test('the page never scrolls or moves: only the content of a screen does', () => {
+  const shell = read('src/ui/shell.css')
+  expect(shell).toMatch(/html, body, #root \{ overflow: hidden/)
+  expect(shell).toMatch(/\.shell \{ position: fixed; inset: 0/)
+  for (const bar of ['nav', 'mini', 'screen-bar']) expect(shell).toMatch(new RegExp(`\\n\\.${bar} \\{\\n  position: absolute`))
+})
+
+test('fonts ship with the app instead of being fetched', () => {
+  expect(read('index.html')).not.toMatch(/fonts\.g/)
+})
