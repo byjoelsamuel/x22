@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { usePlayer } from '../state/player'
-import { useSettings, type GestureAction } from '../state/settings'
+import { toggleCovers, useSettings, type GestureAction } from '../state/settings'
 import { sourceActions, useNowPlaying, type NowPlayingView } from '../state/source'
 import DitherImage from './DitherImage'
 import { useSwipe } from './gestures'
@@ -16,7 +16,7 @@ function runGesture(action: GestureAction) {
   else if (action === 'next') sourceActions.next()
   else if (action === 'prev') sourceActions.prev()
   else if (action === 'like') void usePlayer.getState().toggleLike()
-  else if (action === 'art') useSettings.getState().set({ ditherPlayer: !useSettings.getState().ditherPlayer })
+  else if (action === 'art') toggleCovers()
 }
 
 /** Tap / double / triple tap and hold on the artwork — like pinching an earbud stem. */
@@ -130,8 +130,7 @@ function SeekBar({ np }: { np: NowPlayingView }) {
  */
 export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void; onLyrics: () => void }) {
   const np = useNowPlaying(800)
-  const dither = useSettings((s) => s.ditherPlayer)
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenu] = useState<DOMRect | null>(null)
   const g = useGestures()
   const [dy, setDy] = useState(0)
   const swipe = useSwipe(
@@ -143,7 +142,7 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
   )
 
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && (menu ? setMenu(false) : onClose())
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && (menu ? setMenu(null) : onClose())
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [onClose, menu])
@@ -172,7 +171,7 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
           <button className="icon-btn" onClick={onLyrics} aria-label="Lyrics">
             <IconLyrics width={28} height={28} />
           </button>
-          <button className="icon-btn" onClick={() => setMenu(true)} aria-label="More">
+          <button className="icon-btn" onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())} aria-label="More">
             <IconMore width={28} height={28} />
           </button>
         </header>
@@ -186,7 +185,7 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
           onPointerLeave={g.onPointerLeave}
           onContextMenu={(e) => e.preventDefault()}
         >
-          <DitherImage src={np.cover} grid={128} dither={dither} className="np-art" alt={np.album} />
+          <DitherImage src={np.cover} grid={128} className="np-art" alt={np.album} />
           {g.flash && <span className="np-flash dot">{g.flash}</span>}
         </div>
 
@@ -210,7 +209,7 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
 
         <SeekBar np={np} />
       </div>
-      {menu && <PlayerMenu np={np} onClose={() => setMenu(false)} />}
+      {menu && <PlayerMenu np={np} from={menu} onLyrics={onLyrics} onClose={() => setMenu(null)} />}
     </>
   )
 }

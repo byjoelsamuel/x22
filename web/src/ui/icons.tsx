@@ -146,3 +146,32 @@ export const IconPlayBig = () => (
     <path d="M7 4v46l37-23z" />
   </svg>
 )
+export const IconChevron = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M9 5l7 7-7 7" />
+  </svg>
+)
+export const IconCheck = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" strokeWidth={2.2} />
+  </svg>
+)
+export const IconAlbum = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="12" cy="12" r="2" />
+  </svg>
+)
+export const IconArtist = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.700 1.900 7.500 5.500" />
+  </svg>
+)
+export const IconPicture = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+    <circle cx="9" cy="9.500" r="1.500" />
+    <path d="M4.500 17l5-4.500 3.500 3 3-2.500 3.500 3" />
+  </svg>
+)
