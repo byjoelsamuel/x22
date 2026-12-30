@@ -57,7 +57,7 @@ export function bindNativeNowPlaying() {
   const push = () => {
     const s = usePlayer.getState()
     const song = s.queue[s.index]
-    const dither = useSettings.getState().ditherArt
+    const dither = useSettings.getState().covers === 'dither'
     if (dither !== lastDither) {
       lastDither = dither
       setExternalPrefs(dither)
