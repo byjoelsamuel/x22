@@ -1,4 +1,4 @@
-// Drives the real app against a pretend Navidrome: connect, play, seek, skip, reopen.
+// Drives the real app against a pretend Navidrome: connect, play, skip, close, reopen.
 //   node smoke.js                 the app from this folder
 //   node smoke.js path\to\x22.exe  an installed one
 import { spawn } from 'node:child_process'
