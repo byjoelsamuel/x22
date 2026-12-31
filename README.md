@@ -24,7 +24,9 @@
 ## What it does
 
 - 10-band EQ with presets and IEM profiles
-- Controls for YouTube Music and your other music apps, plus a home-screen widget
+- Controls for YouTube Music and your other music apps on Android and Windows, plus a home-screen widget
+- Vinyl mode: the player as a turntable you can spin
+- Ten colour themes, or your own
 - Optional homelab: lossless streaming, uploads from your phone and your YouTube Music playlists
 
 ## How it works
@@ -74,7 +76,7 @@ You need Docker and Docker Compose, an existing Navidrome, and [mkcert](https://
 git pull && docker compose up -d --build
 ```
 
-**iPhone:** trust the certificate first (see [certs/README.md](deploy/certs/README.md)), then add x22 to the Home Screen from Safari. You get the player, EQ and library. Following other apps such as YouTube Music, and widgets, are Android only because iOS doesn't allow them.
+**iPhone:** trust the certificate first (see [certs/README.md](deploy/certs/README.md)), then add x22 to the Home Screen from Safari. You get the player, EQ and library. Following other apps such as YouTube Music, and widgets, don't work there because iOS doesn't allow them.
 
 To rescan after uploads, your Navidrome user must be an admin. Otherwise, new songs show up on Navidrome's next scheduled scan.
 
@@ -110,6 +112,7 @@ UPLOADER_URL=http://192.168.0.100:4600
 | --- | --- |
 | `npm run dev` | Dev server on your LAN |
 | `cd desktop && npm install && npm start` | The Windows app, from source |
+| `cd desktop/media && cargo build --release` | The helper that follows other players (Windows only) |
 | `npm test` | Unit tests (web: Vitest, uploader: `node --test`) |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build + service worker |
