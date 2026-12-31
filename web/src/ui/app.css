@@ -110,6 +110,7 @@
 }
 .chip.on { background: var(--lav); color: #1a1626; border-color: var(--lav); }
 .chip-add { border-style: dashed; color: var(--muted); }
+.preset-name .search { flex: 1; min-width: 0; }
 
 .slider { display: grid; gap: 8px; }
 .slider-top { display: flex; justify-content: space-between; }

@@ -20,10 +20,10 @@ test('sideways, the cover never gets taller than the screen between the system b
   expect(player).toMatch(/--art: min\(calc\(var\(--vh\) - var\(--sa-top\) - var\(--sa-bottom\)/)
 })
 
-test('the Android app never registers the offline cache', () => {
+test('the installed apps never register the offline cache', () => {
   // It served the previous version's screens on the first launch after every update.
   expect(read('vite.config.ts')).toMatch(/injectRegister: false/)
-  expect(read('src/main.tsx')).toMatch(/!isNative\(\)[^\n]*serviceWorker/)
+  expect(read('src/main.tsx')).toMatch(/!isInstalledApp\(\)[^\n]*serviceWorker/)
   expect(read('android/app/src/main/java/dev/x22/player/MainActivity.java')).toMatch(/evaluateJavascript\(DROP_OLD_CACHE/)
 })
 

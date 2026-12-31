@@ -125,6 +125,17 @@ test('dragging the progress bar seeks once, on release, and never closes the pla
   expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy()
 })
 
+test('an EQ curve can be saved by name, without a browser prompt (the Windows app has none)', () => {
+  useSettings.setState({ onboarded: true })
+  act(() => useSettings.getState().setGain(0, 4))
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: '+ Save' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Preset name' }), { target: { value: ' My IEMs ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(screen.getByRole('option', { name: 'My IEMs' }).getAttribute('aria-selected')).toBe('true')
+  expect(screen.queryByRole('textbox', { name: 'Preset name' })).toBeNull()
+})
+
 /** A pretend Navidrome with one album. */
 function fakeNavidrome() {
   const album = { id: 'al1', name: 'First Album', artist: 'Band', song: [{ id: 's1', title: 'Opening Song' }] }

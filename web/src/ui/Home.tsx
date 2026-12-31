@@ -19,6 +19,7 @@ export default function Home({ onOpenPlayer }: { onOpenPlayer?: () => void }) {
   const canControlApps = useExternal((e) => e.available && e.granted)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
+  const [naming, setNaming] = useState(false)
   const connected = useAuth((a) => !!a.creds)
   const openConnect = useUi((u) => u.openConnect)
   const filters = activeFilters(s)
@@ -176,17 +177,27 @@ export default function Home({ onOpenPlayer }: { onOpenPlayer?: () => void }) {
             </button>
           ))}
           {!s.profile && s.presetId === null && (
-            <button
-              className="chip chip-add"
-              onClick={() => {
-                const name = prompt('Name this preset')
-                if (name?.trim()) s.saveCustom(name.trim())
-              }}
-            >
+            <button className="chip chip-add" onClick={() => setNaming(true)}>
               + Save
             </button>
           )}
         </div>
+        {naming && !s.profile && s.presetId === null && (
+          <form
+            className="row preset-name"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const name = new FormData(e.currentTarget).get('name')?.toString().trim()
+              if (name) s.saveCustom(name)
+              setNaming(false)
+            }}
+          >
+            <span className="search">
+              <input name="name" aria-label="Preset name" placeholder="Name this preset" maxLength={40} autoFocus autoComplete="off" />
+            </span>
+            <button className="pill pill-solid">Save</button>
+          </form>
+        )}
         {np && !np.isX22 && !s.eqOtherApps && canControlApps && (
           <p className="muted small eq-hint">
             This EQ shapes x22's own playback. To try it on {np.badge?.label.toLowerCase() ?? 'other apps'}, turn on{' '}

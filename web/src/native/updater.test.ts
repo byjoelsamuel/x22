@@ -1,5 +1,5 @@
-import { expect, test, vi } from 'vitest'
-import { checkForUpdate, isNewer, parseRelease, RELEASES_API, useUpdate } from './updater'
+import { afterEach, expect, test, vi } from 'vitest'
+import { checkForUpdate, installUpdate, isNewer, parseRelease, RELEASES_API, useUpdate } from './updater'
 
 const release = {
   tag_name: 'v1.3.0',
@@ -60,4 +60,44 @@ test('rate limits become a friendly message', async () => {
   await checkForUpdate(limited)
   expect(useUpdate.getState().phase).toBe('error')
   expect(useUpdate.getState().message).toMatch(/rate-limiting/)
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+const exe = {
+  name: 'x22-windows.exe',
+  browser_download_url: 'https://github.com/byjoelsamuel/x22/releases/download/v99.0.0/x22-windows.exe',
+  size: 90_000_000,
+  digest: `sha256:${'a'.repeat(64)}`,
+}
+const bridge = (over = {}) => ({
+  version: async () => '1.7.0',
+  setTheme: async () => {},
+  download: vi.fn(async () => {}),
+  install: vi.fn(async () => {}),
+  onProgress: () => () => {},
+  ...over,
+})
+
+test('the Windows app picks the installer, not the APK, and compares with its own version', async () => {
+  const windows = bridge()
+  vi.stubGlobal('x22desktop', windows)
+  const latest = { ...release, tag_name: 'v99.0.0', assets: [...release.assets, exe] }
+  await checkForUpdate(vi.fn(async () => Response.json(latest)) as unknown as typeof fetch)
+  expect(useUpdate.getState()).toMatchObject({ current: '1.7.0', latest: { url: exe.browser_download_url } })
+  await installUpdate()
+  expect(windows.download).toHaveBeenCalledWith({ url: exe.browser_download_url, sha256: 'a'.repeat(64), size: exe.size })
+  expect(windows.install).toHaveBeenCalledOnce()
+})
+
+test('a failed Windows download says why and never runs the installer', async () => {
+  const windows = bridge({
+    download: async () => {
+      throw new Error("Error invoking remote method 'update-download': Error: No good")
+    },
+  })
+  vi.stubGlobal('x22desktop', windows)
+  await installUpdate()
+  expect(useUpdate.getState()).toMatchObject({ phase: 'error', message: 'No good' })
+  expect(windows.install).not.toHaveBeenCalled()
 })

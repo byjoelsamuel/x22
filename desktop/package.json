@@ -1,0 +1,20 @@
+{
+  "name": "x22",
+  "version": "1.7.0",
+  "private": true,
+  "description": "x22 for Windows",
+  "author": "x22",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "npm --prefix ../web run build && electron .",
+    "test": "node --test",
+    "smoke": "node smoke.js",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  }
+}

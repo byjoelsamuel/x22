@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { openAccessSettings, useExternal } from '../native/external'
-import { isNative } from '../native/platform'
+import { desktop, isNative } from '../native/platform'
 import { useSettings } from '../state/settings'
 import ConnectHomelab from './ConnectHomelab'
 import './connect.css'
@@ -13,7 +13,7 @@ export default function Onboarding() {
   const [step, setStep] = useState<'apps' | 'homelab'>(isNative() ? 'apps' : 'homelab')
   const done = () => useSettings.getState().set({ onboarded: true })
   if (step === 'apps') return <ControlApps onNext={() => setStep('homelab')} />
-  return <ConnectHomelab onDone={done} onSkip={done} skipLabel="Skip — use x22 without a homelab" />
+  return <ConnectHomelab onDone={done} onSkip={done} skipLabel={desktop() ? 'Not now' : 'Skip — use x22 without a homelab'} />
 }
 
 function ControlApps({ onNext }: { onNext: () => void }) {

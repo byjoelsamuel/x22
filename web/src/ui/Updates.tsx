@@ -1,5 +1,5 @@
 import { checkForUpdate, installUpdate, useUpdate } from '../native/updater'
-import { isNative } from '../native/platform'
+import { isInstalledApp } from '../native/platform'
 import { useSettings } from '../state/settings'
 import { Switch } from './Home'
 
@@ -13,11 +13,11 @@ function UpdateButton() {
   )
 }
 
-/** Small card on Home when a newer x22 is out (APK only). */
+/** Small card on Home when a newer x22 is out (installed apps only). */
 export function UpdateBanner() {
   const latest = useUpdate((u) => u.latest)
   const message = useUpdate((u) => u.message)
-  if (!isNative() || !latest) return null
+  if (!isInstalledApp() || !latest) return null
   return (
     <section className="card update-banner">
       <div className="row">
@@ -31,12 +31,12 @@ export function UpdateBanner() {
   )
 }
 
-/** Settings → Updates (APK only). */
+/** Settings → Updates (installed apps only). */
 export default function Updates() {
   const u = useUpdate()
   const auto = useSettings((s) => s.autoUpdateCheck)
   const set = useSettings((s) => s.set)
-  if (!isNative()) return null
+  if (!isInstalledApp()) return null
   const notes = u.latest?.notes.replace(/^#+\s*/gm, '').trim()
 
   return (

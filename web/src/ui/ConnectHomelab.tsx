@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, login } from '../api/subsonic'
-import { isNative } from '../native/platform'
+import { desktop, isInstalledApp } from '../native/platform'
 import { useAuth } from '../state/auth'
 import './connect.css'
 
@@ -15,9 +15,10 @@ interface Props {
 /** Optional: connect your homelab Navidrome for lossless streaming and the Library. */
 export default function ConnectHomelab({ onDone, onSkip, skipLabel = 'Not now' }: Props) {
   const setCreds = useAuth((s) => s.setCreds)
-  // Inside the APK there is no same-origin proxy, so the server URL must be given.
-  const native = isNative()
-  const [server, setServer] = useState(native ? 'https://' : '')
+  // An installed app isn't served by the homelab, so it has to be told where that is.
+  const native = isInstalledApp()
+  const windows = !!desktop()
+  const [server, setServer] = useState(windows ? 'http://' : native ? 'https://' : '')
   const [user, setUser] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -47,7 +48,8 @@ export default function ConnectHomelab({ onDone, onSkip, skipLabel = 'Not now' }
       <h1 className="dot">x22</h1>
       <p className="mono login-sub">connect your homelab</p>
       <p className="muted small login-lead">
-        Stream your own library in lossless from Navidrome. Optional — x22 works with your other music apps without it.
+        Stream your own library in lossless from Navidrome.
+        {windows ? ' Use the same address you open it with in the browser.' : ' Optional — x22 works with your other music apps without it.'}
       </p>
       <form onSubmit={submit} className="login-form">
         <label>
@@ -55,7 +57,7 @@ export default function ConnectHomelab({ onDone, onSkip, skipLabel = 'Not now' }
           <input
             value={server}
             onChange={(e) => setServer(e.target.value)}
-            placeholder={native ? 'https://192.168.0.100' : 'leave empty when opened from your homelab'}
+            placeholder={windows ? 'http://192.168.0.100:4533' : native ? 'https://192.168.0.100' : 'leave empty when opened from your homelab'}
             inputMode="url"
             autoCapitalize="off"
             autoCorrect="off"
