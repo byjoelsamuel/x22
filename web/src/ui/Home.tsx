@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { PRESETS } from '../audio/eq'
 import { api, useAuth } from '../state/auth'
 import { openExternalApp, useExternal } from '../native/external'
+import { isNative } from '../native/platform'
 import { usePlayer } from '../state/player'
 import { useNowPlaying } from '../state/source'
 import { useUi } from '../state/ui'
@@ -66,7 +67,7 @@ export default function Home({ onOpenPlayer }: { onOpenPlayer?: () => void }) {
       <UpdateBanner />
       <InstallHint />
 
-      <section className="card hero" onClick={np ? onOpenPlayer : undefined}>
+      <section className="card hero" onClick={np || s.vinyl ? onOpenPlayer : undefined}>
         <DitherImage src={np?.cover} className="hero-art" alt={np?.album} />
         <div className="hero-meta">
           {np ? (
@@ -200,7 +201,7 @@ export default function Home({ onOpenPlayer }: { onOpenPlayer?: () => void }) {
             <button className="pill pill-solid">Save</button>
           </form>
         )}
-        {np && !np.isX22 && !s.eqOtherApps && canControlApps && (
+        {np && !np.isX22 && !s.eqOtherApps && canControlApps && isNative() && (
           <p className="muted small eq-hint">
             This EQ shapes x22's own playback. To try it on {np.badge?.label.toLowerCase() ?? 'other apps'}, turn on{' '}
             <strong>EQ on other apps</strong> in Settings.

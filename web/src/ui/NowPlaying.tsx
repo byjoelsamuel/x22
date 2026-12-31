@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { openExternalApp, useExternal } from '../native/external'
 import { usePlayer } from '../state/player'
 import { toggleCovers, useSettings, type GestureAction } from '../state/settings'
 import { sourceActions, useNowPlaying, type NowPlayingView } from '../state/source'
@@ -8,6 +9,7 @@ import { haptic } from '../native/haptics'
 import { fmtTime } from './format'
 import { IconBackward, IconDown, IconForward, IconLyrics, IconMore, IconPauseBig, IconPlayBig } from './icons'
 import PlayerMenu from './PlayerMenu'
+import { Keys, Turntable } from './Vinyl'
 import './player.css'
 
 function runGesture(action: GestureAction) {
@@ -18,6 +20,8 @@ function runGesture(action: GestureAction) {
   else if (action === 'like') void usePlayer.getState().toggleLike()
   else if (action === 'art') toggleCovers()
 }
+
+export type ArtGestures = ReturnType<typeof useGestures>
 
 /** Tap / double / triple tap and hold on the artwork — like pinching an earbud stem. */
 function useGestures() {
@@ -68,13 +72,14 @@ function useGestures() {
         else fire(gestures.tripleTap, '•••')
       }, 260)
     },
-    onPointerLeave: () => hold.current && clearTimeout(hold.current),
+    onPointerLeave: () => {
+      if (hold.current) clearTimeout(hold.current)
+    },
   }
 }
 
 /** Progress as a thick bar: tap or drag anywhere on it. */
-function SeekBar({ np }: { np: NowPlayingView }) {
-  const [scrub, setScrub] = useState<number | null>(null)
+function SeekBar({ np, scrub, setScrub }: { np: NowPlayingView; scrub: number | null; setScrub: (v: number | null) => void }) {
   const total = np.duration || 1
   const now = Math.min(scrub ?? np.time, total)
   const at = (e: PointerEvent<HTMLElement>) => {
@@ -124,6 +129,22 @@ function SeekBar({ np }: { np: NowPlayingView }) {
   )
 }
 
+/** The deck without a record on it. */
+function NothingOn() {
+  const canControlApps = useExternal((e) => e.available && e.granted)
+  return (
+    <div className="np-empty">
+      <h1 className="np-title">Nothing on</h1>
+      <p>{canControlApps ? 'Play something in x22 or another app' : 'Play something from your library'}</p>
+      {canControlApps && (
+        <button className="pill" onClick={() => void openExternalApp()}>
+          Open YouTube Music
+        </button>
+      )}
+    </div>
+  )
+}
+
 /**
  * The full-screen player. Only what you need while listening is on it; the rest is one tap
  * away in PlayerMenu.
@@ -131,6 +152,8 @@ function SeekBar({ np }: { np: NowPlayingView }) {
 export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void; onLyrics: () => void }) {
   const np = useNowPlaying(800)
   const [menu, setMenu] = useState<DOMRect | null>(null)
+  const [scrub, setScrub] = useState<number | null>(null)
+  const vinyl = useSettings((s) => s.vinyl)
   const g = useGestures()
   const [dy, setDy] = useState(0)
   const swipe = useSwipe(
@@ -147,11 +170,11 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
     return () => window.removeEventListener('keydown', esc)
   }, [onClose, menu])
 
-  if (!np) return null
+  if (!np && !vinyl) return null
   return (
     <>
       <div
-        className="np"
+        className={`np ${vinyl ? 'vinyl' : ''}`}
         role="dialog"
         aria-label="Now playing"
         style={dy ? { transform: `translateY(${dy}px)`, opacity: 1 - dy / 600, transition: 'none' } : undefined}
@@ -161,55 +184,77 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
         onPointerCancel={swipe.onPointerCancel}
       >
         <div className="np-bg" aria-hidden>
-          {np.cover && <img key={np.cover} src={np.cover} alt="" />}
+          {np?.cover && <img key={np.cover} src={np.cover} alt="" />}
         </div>
 
         <header className="np-top">
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             <IconDown />
           </button>
-          <button className="icon-btn" onClick={onLyrics} aria-label="Lyrics">
-            <IconLyrics width={28} height={28} />
-          </button>
-          <button className="icon-btn" onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())} aria-label="More">
-            <IconMore width={28} height={28} />
-          </button>
+          {np && (
+            <>
+              <button className="icon-btn" onClick={onLyrics} aria-label="Lyrics">
+                <IconLyrics width={28} height={28} />
+              </button>
+              <button className="icon-btn" onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())} aria-label="More">
+                <IconMore width={28} height={28} />
+              </button>
+            </>
+          )}
         </header>
 
-        <div
-          className="np-art-wrap"
-          onPointerDown={g.onPointerDown}
-          onPointerMove={g.onPointerMove}
-          onPointerUp={g.onPointerUp}
-          onPointerCancel={g.onPointerLeave}
-          onPointerLeave={g.onPointerLeave}
-          onContextMenu={(e) => e.preventDefault()}
-        >
-          <DitherImage src={np.cover} grid={128} className="np-art" alt={np.album} />
-          {g.flash && <span className="np-flash dot">{g.flash}</span>}
-        </div>
+        {vinyl && (
+          <div className="np-art-wrap">
+            <Turntable np={np} gestures={g} scrub={scrub} onScrub={setScrub} />
+          </div>
+        )}
+        {np && !vinyl && (
+          <div
+            className="np-art-wrap"
+            onPointerDown={g.onPointerDown}
+            onPointerMove={g.onPointerMove}
+            onPointerUp={g.onPointerUp}
+            onPointerCancel={g.onPointerLeave}
+            onPointerLeave={g.onPointerLeave}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <DitherImage src={np.cover} grid={128} className="np-art" alt={np.album} />
+            {g.flash && <span className="np-flash dot">{g.flash}</span>}
+          </div>
+        )}
 
-        <div className="np-meta">
-          <h1 className="np-title">{np.title}</h1>
-          <p className="np-artist">{np.artist}</p>
-          {(np.error ?? np.notice) && <p className={`np-status ${np.error ? 'error' : ''}`}>{np.error ?? np.notice}</p>}
-        </div>
+        {np ? (
+          <>
+            <div className="np-meta">
+              <h1 className="np-title">{np.title}</h1>
+              <p className="np-artist">{np.artist}</p>
+              {(np.error ?? np.notice) && <p className={`np-status ${np.error ? 'error' : ''}`}>{np.error ?? np.notice}</p>}
+            </div>
 
-        <div className="np-controls">
-          <button onClick={sourceActions.prev} aria-label="Previous">
-            <IconBackward />
-          </button>
-          <button className={np.buffering && np.playing ? 'pulse' : ''} onClick={sourceActions.toggle} aria-label={np.playing ? 'Pause' : 'Play'}>
-            {np.playing ? <IconPauseBig /> : <IconPlayBig />}
-          </button>
-          <button onClick={sourceActions.next} aria-label="Next">
-            <IconForward />
-          </button>
-        </div>
-
-        <SeekBar np={np} />
+            {/* On the deck the buttons are nearest the thumb. */}
+            {vinyl && <SeekBar np={np} scrub={scrub} setScrub={setScrub} />}
+            {vinyl ? (
+              <Keys np={np} />
+            ) : (
+              <div className="np-controls">
+                <button onClick={sourceActions.prev} aria-label="Previous">
+                  <IconBackward />
+                </button>
+                <button className={np.buffering && np.playing ? 'pulse' : ''} onClick={sourceActions.toggle} aria-label={np.playing ? 'Pause' : 'Play'}>
+                  {np.playing ? <IconPauseBig /> : <IconPlayBig />}
+                </button>
+                <button onClick={sourceActions.next} aria-label="Next">
+                  <IconForward />
+                </button>
+              </div>
+            )}
+            {!vinyl && <SeekBar np={np} scrub={scrub} setScrub={setScrub} />}
+          </>
+        ) : (
+          <NothingOn />
+        )}
       </div>
-      {menu && <PlayerMenu np={np} from={menu} onLyrics={onLyrics} onClose={() => setMenu(null)} />}
+      {menu && np && <PlayerMenu np={np} from={menu} onLyrics={onLyrics} onClose={() => setMenu(null)} />}
     </>
   )
 }
