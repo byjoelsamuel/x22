@@ -51,8 +51,10 @@ public class MainActivity extends BridgeActivity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         allowCutout();
 
-        // Pinch-to-zoom is left to Capacitor (zoomEnabled in capacitor.config.ts). Don't touch
-        // the WebView's zoom settings here: anything set after super.onCreate() overrides it.
+        // Pinch-to-zoom is off (zoomEnabled in capacitor.config.ts). Follow the phone's font size
+        // only as far as the screens can take it; past this, rows and buttons no longer fit.
+        getBridge().getWebView().getSettings().setTextZoom(
+            Math.round(100 * Math.max(0.9f, Math.min(1.15f, getResources().getConfiguration().fontScale))));
         reportInsets(getBridge().getWebView());
     }
 
@@ -93,17 +95,20 @@ public class MainActivity extends BridgeActivity {
         ViewCompat.setOnApplyWindowInsetsListener(host, (view, windowInsets) -> {
             Insets bars = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            int keyboard = windowInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
             float density = getResources().getDisplayMetrics().density;
             insetsScript = String.format(
                 Locale.US,
                 "document.documentElement.style.setProperty('--sa-top-raw','%.2fpx');"
                     + "document.documentElement.style.setProperty('--sa-right-raw','%.2fpx');"
                     + "document.documentElement.style.setProperty('--sa-bottom-raw','%.2fpx');"
-                    + "document.documentElement.style.setProperty('--sa-left-raw','%.2fpx');",
+                    + "document.documentElement.style.setProperty('--sa-left-raw','%.2fpx');"
+                    + "document.documentElement.style.setProperty('--kb-raw','%.2fpx');",
                 bars.top / density,
                 bars.right / density,
                 bars.bottom / density,
-                bars.left / density);
+                bars.left / density,
+                keyboard / density);
             webView.evaluateJavascript(insetsScript, null);
             return windowInsets;
         });

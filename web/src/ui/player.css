@@ -2,7 +2,7 @@
    Cover, title, three controls and a progress bar over the cover's own colours.
    Everything else lives in the menu (.np-menu). Always light on dark, whatever the theme,
    because the background comes from the artwork. */
-.np, .np-menu {
+.np, .np-menu, .np-pop {
   --text: #f1f2f6;
   --muted: rgb(255 255 255 / 0.72);
   --line: rgb(255 255 255 / 0.14);
@@ -26,7 +26,7 @@
   row-gap: clamp(12px, 3vh, 30px);
   padding: calc(8px + var(--sa-top)) calc(26px + var(--sa-right)) calc(clamp(16px, 4vh, 40px) + var(--sa-bottom)) calc(26px + var(--sa-left));
   background: #15161d;
-  touch-action: pinch-zoom;
+  touch-action: none;
   transition: transform 0.2s ease, opacity 0.2s ease;
   animation: slide-up 0.25s ease-out;
 }
@@ -50,7 +50,7 @@
 .np-top .icon-btn:first-child { margin: 0 auto 0 -10px; color: var(--muted); }
 .np-top .icon-btn:last-child { margin-right: -8px; }
 
-.np-art-wrap { position: relative; display: grid; place-items: center; container-type: size; touch-action: pinch-zoom; cursor: pointer; }
+.np-art-wrap { position: relative; display: grid; place-items: center; container-type: size; touch-action: none; cursor: pointer; }
 .np-art { width: 100%; aspect-ratio: 1; border-radius: 14px; box-shadow: 0 18px 50px rgb(0 0 0 / 0.38); object-fit: cover; }
 @supports (width: 1cqw) { .np-art { width: min(100cqw, 100cqh); } }
 .np .dither-empty { background-color: rgb(255 255 255 / 0.06); }
@@ -135,7 +135,8 @@
 }
 
 /* ── The player's menu ───────────────────────────── */
-.np-scrim { position: fixed; inset: 0; z-index: 26; border: 0; background: rgb(0 0 0 / 0.45); animation: np-bg-in 0.2s ease-out; }
+.np-scrim { position: fixed; inset: 0; z-index: 26; border: 0; background: none; animation: np-bg-in 0.2s ease-out; }
+.np-scrim.dim { background: rgb(0 0 0 / 0.45); }
 .np-menu {
   position: fixed;
   left: 0;
@@ -148,7 +149,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 10px 18px calc(18px + var(--sa-bottom));
+  padding: 24px 18px calc(18px + var(--sa-bottom));
   border-radius: 24px 24px 0 0;
   background: #23252f;
   box-shadow: 0 -10px 50px rgb(0 0 0 / 0.4);
@@ -156,30 +157,42 @@
   animation: np-menu-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 @keyframes np-menu-in { from { transform: translateY(100%); } }
-.np-menu .grabber { margin: 0 auto; }
+.np-menu .grabber { position: absolute; top: 8px; left: calc(50% - 18px); margin: 0; }
 .np-menu-head { flex: none; display: flex; align-items: center; gap: 12px; touch-action: none; }
 .np-menu-head > .viz { flex: none; width: 64px; height: 30px; }
-.np-menu-art { width: 48px; height: 48px; flex: none; border-radius: 9px; object-fit: cover; }
 .np-menu-head strong, .np-menu-head .muted { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .np-menu-head strong { font-weight: 500; }
 .np-menu-body { overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: 14px; }
-.np-rows { border-radius: 16px; overflow: hidden; background: var(--surface); }
-.np-row {
-  width: 100%;
-  min-height: 52px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 0 16px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: none;
-  color: inherit;
-  text-align: left;
+
+/* The pop-up grows out of the ⋯ button, with the cover's colours showing through. */
+.np-pop {
+  position: fixed;
+  z-index: 27;
+  width: 268px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 24px;
+  background: rgb(44 46 58 / 0.94); /* where blur isn't available */
+  box-shadow: 0 18px 60px rgb(0 0 0 / 0.45);
+  transform-origin: calc(100% - 22px) 0;
+  animation: np-pop-in 0.26s cubic-bezier(0.2, 1.1, 0.3, 1);
 }
-.np-row:last-child { border-bottom: 0; }
-button.np-row { cursor: pointer; }
-button.np-row:active { background: var(--surface-2); }
-.np-row > .value { margin-left: auto; color: var(--muted); }
-.np-row.on > svg, .np-row.on > .value { color: var(--dyn); }
-.np-sleep { display: flex; flex-wrap: wrap; gap: 12px 8px; padding: 12px 16px 14px; }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .np-pop { background: rgb(52 54 68 / 0.66); -webkit-backdrop-filter: blur(36px) saturate(1.7); backdrop-filter: blur(36px) saturate(1.7); }
+}
+@keyframes np-pop-in { from { opacity: 0; transform: scale(0.4); } }
+.np-pop hr { height: 1px; margin: 6px 14px; border: 0; background: var(--line); }
+.np-pop button { border: 0; background: none; color: inherit; cursor: pointer; transition: background 0.15s; }
+.np-pop button:active { background: var(--surface-2); }
+.np-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.np-pop .np-tile { height: 64px; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 0; border-radius: 18px; font-size: 12px; background: var(--surface); }
+.np-pop .np-tile.on { background: #f1f2f6; color: #1a1626; }
+.np-item { width: 100%; min-height: 46px; display: grid; grid-template-columns: 24px auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 12px; border-radius: 14px; text-align: left; font-size: 16px; }
+.np-item svg { width: 22px; height: 22px; }
+.np-item .value { display: flex; justify-content: flex-end; color: var(--muted); font-size: 14px; white-space: nowrap; }
+.np-item .np-item-more { width: 16px; color: var(--muted); }
+.np-pop-title { font-weight: 600; }
+.np-pop-note { margin: 4px 14px 8px; font-family: var(--mono); font-size: 11px; color: var(--muted); }

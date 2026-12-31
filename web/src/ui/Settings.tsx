@@ -7,6 +7,7 @@ import { disconnectHomelab, useUi } from '../state/ui'
 import { GESTURE_ACTIONS, useSettings, type GestureAction, type SettingsState } from '../state/settings'
 import { Switch } from './Home'
 import PlaybackCheck from './PlaybackCheck'
+import Screen from './Screen'
 import Updates from './Updates'
 
 const QUALITY = [
@@ -38,11 +39,7 @@ export default function Settings() {
   }
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <h1 className="dot page-title">Settings</h1>
-      </header>
-
+    <Screen title="Settings" className="settings">
       {ext.available && (
         <section className="card">
           <h2 className="label">Other apps</h2>
@@ -123,12 +120,6 @@ export default function Settings() {
             ? 'Adds triangular noise before rounding to the chosen bit depth — useful for 16-bit DACs and dongles.'
             : 'Needs HTTPS (see the deploy guide).'}
         </p>
-        <Row label="Dithered artwork" hint="Pastel pixel-dither on cover art">
-          <Switch on={s.ditherArt} onChange={(v) => s.set({ ditherArt: v })} label="Dithered artwork" />
-        </Row>
-        <Row label="Dither the player's cover" hint="Off shows the original artwork full size">
-          <Switch on={s.ditherPlayer} onChange={(v) => s.set({ ditherPlayer: v })} label="Dither the player's cover" />
-        </Row>
       </section>
 
       <section className="card">
@@ -156,7 +147,7 @@ export default function Settings() {
             </select>
           </Row>
         ))}
-        <p className="muted small mono">keys: space play · ←/→ seek · shift+←/→ track · L like</p>
+        <p className="muted small mono keys-hint">keys: space play · ←/→ seek · shift+←/→ track · L like</p>
       </section>
 
       <section className="card">
@@ -168,6 +159,17 @@ export default function Settings() {
             </button>
           ))}
         </div>
+        <h3 className="label">Album covers</h3>
+        <div className="segmented">
+          {(['original', 'dither'] as const).map((c) => (
+            <button key={c} className={s.covers === c ? 'on' : ''} onClick={() => s.set({ covers: c })}>
+              {c === 'original' ? 'Original' : 'Dithered'}
+            </button>
+          ))}
+        </div>
+        <p className="muted small">
+          {s.covers === 'original' ? 'The real cover of whatever is playing, everywhere in x22' : 'Covers redrawn in pastel pixels, everywhere in x22'}
+        </p>
         <Row label="Dynamic colour" hint="Tint the player with a colour from the album art">
           <Switch on={s.dynamicColor} onChange={(v) => s.set({ dynamicColor: v })} label="Dynamic colour" />
         </Row>
@@ -206,7 +208,7 @@ export default function Settings() {
       </section>
 
       <p className="muted small mono center">x22 v{__APP_VERSION__}</p>
-    </div>
+    </Screen>
   )
 }
 

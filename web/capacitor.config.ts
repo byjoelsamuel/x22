@@ -17,10 +17,8 @@ const config: CapacitorConfig = {
     // double up with the padding app.css already applies from --sa-* and make it impossible
     // for the page to reach the camera cutout. Insets are ours to place here.
     adjustMarginsForEdgeToEdge: 'disable',
-    // Pinch to zoom. Capacitor's default is off, and Android's WebView ignores the pinch
-    // gesture entirely unless built-in zoom is on, so without this the screen can't be
-    // resized by hand. MainActivity must not switch it back off.
-    zoomEnabled: true,
+    // An app, not a web page: no pinch zoom, so the bars and buttons stay where they belong.
+    zoomEnabled: false,
   },
 }
 

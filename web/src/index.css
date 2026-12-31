@@ -13,8 +13,8 @@
   --mint: #b2e8d0;
   --sky: #b0d6f8;
   --radius: 22px;
-  --dot: 'Doto', 'Space Mono', monospace;
-  --sans: 'Space Grotesk', system-ui, sans-serif;
+  --dot: 'Doto Variable', 'Space Mono', monospace;
+  --sans: 'Space Grotesk Variable', system-ui, sans-serif;
   --mono: 'Space Mono', ui-monospace, monospace;
 
   /* Safe-area insets. Everything in the app pads with these four and never with env()
@@ -27,6 +27,9 @@
   --sa-right: var(--sa-right-raw, env(safe-area-inset-right, 0px));
   --sa-bottom: var(--sa-bottom-raw, env(safe-area-inset-bottom, 0px));
   --sa-left: var(--sa-left-raw, env(safe-area-inset-left, 0px));
+
+  /* Height of the on-screen keyboard: from the Android app, or from the browser. */
+  --kb: max(var(--kb-raw, 0px), var(--kb-web, 0px));
 
   color-scheme: dark;
 }

@@ -8,16 +8,13 @@ interface Props {
   /** Pixel grid resolution. Lower = chunkier dither. */
   grid?: number
   className?: string
-  /** Dither or not; follows the "Dithered artwork" setting when left out. */
-  dither?: boolean
 }
 
-/** Cover art rendered as a pastel, Bayer-dithered pixel image. */
-export default function DitherImage({ src, alt = '', grid = 96, className, dither }: Props) {
+/** Cover art: the original, or a pastel, Bayer-dithered pixel image (Settings → Album covers). */
+export default function DitherImage({ src, alt = '', grid = 96, className }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
-  const setting = useSettings((s) => s.ditherArt)
-  const enabled = dither ?? setting
+  const enabled = useSettings((s) => s.covers === 'dither')
 
   useEffect(() => {
     setFailed(false)
@@ -50,6 +47,6 @@ export default function DitherImage({ src, alt = '', grid = 96, className, dithe
   }, [src, grid, enabled])
 
   if (!src) return <div className={`dither-empty dither ${className ?? ''}`} aria-hidden />
-  if (failed || !enabled) return <img src={src} alt={alt} className={className} />
+  if (failed || !enabled) return <img src={src} alt={alt} className={className} loading="lazy" decoding="async" draggable={false} />
   return <canvas ref={canvas} role="img" aria-label={alt} className={`dither-canvas ${className ?? ''}`} />
 }

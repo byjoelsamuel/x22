@@ -17,7 +17,7 @@ export const GESTURE_ACTIONS: { id: GestureAction; name: string }[] = [
   { id: 'next', name: 'Next track' },
   { id: 'prev', name: 'Previous track' },
   { id: 'like', name: 'Like' },
-  { id: 'art', name: 'Dither the cover' },
+  { id: 'art', name: 'Original / dithered cover' },
 ]
 
 export interface CustomPreset {
@@ -48,10 +48,8 @@ export interface SettingsState {
   visualizer: boolean
   /** Tint the player with a colour taken from the album art. */
   dynamicColor: boolean
-  /** Pastel dithered artwork (otherwise the original cover). */
-  ditherArt: boolean
-  /** Dither the big cover in the player too. */
-  ditherPlayer: boolean
+  /** Show the real album cover, or redraw it in pastel dither. */
+  covers: 'original' | 'dither'
   /** Experimental: apply the EQ to other apps (Android DynamicsProcessing). */
   eqOtherApps: boolean
   /** Experimental: run the page up behind the status bar and around the camera cutout. */
@@ -95,8 +93,7 @@ export const useSettings = create<SettingsState>()(
       maxBitRate: 0,
       matchSampleRate: true,
       theme: 'system',
-      ditherArt: true,
-      ditherPlayer: false,
+      covers: 'original',
       dynamicColor: true,
       visualizer: true,
       onboarded: false,
@@ -139,6 +136,10 @@ export const useSettings = create<SettingsState>()(
     },
   ),
 )
+
+/** Switch between the real album covers and the dithered ones. */
+export const toggleCovers = () =>
+  useSettings.setState((s) => ({ covers: s.covers === 'original' ? 'dither' : 'original' }))
 
 /** The filters currently in effect (graphic EQ, imported profile, or none). */
 export function activeFilters(s: Pick<SettingsState, 'eqEnabled' | 'gains' | 'profile'>): Filter[] {

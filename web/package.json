@@ -1,7 +1,7 @@
 {
   "name": "x22-web",
   "private": true,
-  "version": "1.7.0",
+  "version": "1.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,6 +17,9 @@
     "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.6.9",
     "@capacitor/haptics": "^7.0.2",
+    "@fontsource-variable/doto": "^6.0.1",
+    "@fontsource-variable/space-grotesk": "^6.0.2",
+    "@fontsource/space-mono": "^6.0.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "spark-md5": "^3.0.2",

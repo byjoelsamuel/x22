@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { uploaderHealth, uploadFile, type UploadResult } from '../api/uploader'
 import { api, useAuth } from '../state/auth'
 import { useTab } from '../state/tabs'
 import ConnectCard from './ConnectCard'
 import PlaylistImport from './PlaylistImport'
 import { IconUpload } from './icons'
+import Screen from './Screen'
 
 const AUDIO = /\.(flac|mp3|m4a|aac|alac|ogg|oga|opus|wav|aiff?|wv|ape|dsf|dff)$/i
 
@@ -22,15 +23,12 @@ export default function Import({ onLibraryChanged }: { onLibraryChanged: () => v
   const connected = useAuth((s) => !!s.creds)
   if (!connected) {
     return (
-      <div className="page">
-        <header className="page-head">
-          <h1 className="dot page-title">Import</h1>
-        </header>
+      <Screen title="Import">
         <ConnectCard
           title="Add songs to your homelab"
           body="Connect Navidrome to upload FLAC, ALAC, MP3 and more straight into your library."
         />
-      </div>
+      </Screen>
     )
   }
   return <ImportTabs onLibraryChanged={onLibraryChanged} />
@@ -39,33 +37,27 @@ export default function Import({ onLibraryChanged }: { onLibraryChanged: () => v
 /** Files (upload) or Playlists (rebuild YouTube Music playlists from the library). */
 function ImportTabs({ onLibraryChanged }: { onLibraryChanged: () => void }) {
   const [tab, setTab] = useState<'files' | 'playlists'>('files')
-  const tabs = (
-    <div className="segmented" role="tablist" aria-label="Import">
-      {(['files', 'playlists'] as const).map((t) => (
-        <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-          {t === 'files' ? 'Files' : 'Playlists'}
-        </button>
-      ))}
-    </div>
-  )
   // Files stays mounted behind Playlists, so switching doesn't lose a running upload.
   return (
-    <>
-      <div hidden={tab !== 'files'}>
-        <Uploader onLibraryChanged={onLibraryChanged} tabs={tabs} />
+    <Screen title="Import">
+      <div className="segmented" role="tablist" aria-label="Import">
+        {(['files', 'playlists'] as const).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+            {t === 'files' ? 'Files' : 'Playlists'}
+          </button>
+        ))}
       </div>
-      <div className="page" hidden={tab !== 'playlists'}>
-        <header className="page-head">
-          <h1 className="dot page-title">Import</h1>
-        </header>
-        {tabs}
+      <div className="stack" hidden={tab !== 'files'}>
+        <Uploader onLibraryChanged={onLibraryChanged} />
+      </div>
+      <div className="stack" hidden={tab !== 'playlists'}>
         <PlaylistImport onCreated={onLibraryChanged} visible={tab === 'playlists'} />
       </div>
-    </>
+    </Screen>
   )
 }
 
-function Uploader({ onLibraryChanged, tabs }: { onLibraryChanged: () => void; tabs: ReactNode }) {
+function Uploader({ onLibraryChanged }: { onLibraryChanged: () => void }) {
   const creds = useAuth((s) => s.creds)!
   const [items, setItems] = useState<Item[]>([])
   const [phase, setPhase] = useState<Phase>('idle')
@@ -134,12 +126,7 @@ function Uploader({ onLibraryChanged, tabs }: { onLibraryChanged: () => void; ta
   const busy = phase === 'uploading' || phase === 'scanning'
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <h1 className="dot page-title">Import</h1>
-      </header>
-      {tabs}
-
+    <>
       {online === false && (
         <div className="card warn">
           <strong>Uploader not reachable</strong>
@@ -214,6 +201,6 @@ function Uploader({ onLibraryChanged, tabs }: { onLibraryChanged: () => void; ta
         Files are sorted into <span className="mono">Uploads/Artist/Album/</span> using their tags, untouched — no re-encoding — so lossless stays
         lossless.
       </p>
-    </div>
+    </>
   )
 }

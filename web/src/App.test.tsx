@@ -95,19 +95,36 @@ function openPlayer() {
   fireEvent.click(screen.getByRole('button', { name: /open player|now playing/i }))
 }
 
-test("the player keeps its extras in a menu, and back closes one layer at a time", () => {
+test('the player keeps its extras in a menu, and back closes one layer at a time', () => {
   openPlayer()
-  expect(screen.queryByRole('button', { name: /^Shuffle/ })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'More' }))
-  for (const name of [/^Like/, /^Shuffle/, /^Repeat/, /^Up next/, '30 min']) expect(screen.getByRole('button', { name })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Shuffle' })).toBeNull()
+  const more = () => fireEvent.click(screen.getByRole('button', { name: 'More' }))
+  more()
+  for (const name of ['Like', 'Shuffle', 'Repeat', 'Original cover']) expect(screen.getByRole('button', { name })).toBeTruthy()
 
+  fireEvent.click(screen.getByRole('button', { name: /^Sleep timer/ }))
+  expect(screen.getByRole('button', { name: '30 minutes' })).toBeTruthy()
+  act(() => void handleBack())
+  expect(screen.queryByRole('button', { name: '30 minutes' })).toBeNull()
+  act(() => void handleBack())
+  expect(screen.queryByRole('dialog', { name: 'Player menu' })).toBeNull()
+
+  more()
   fireEvent.click(screen.getByRole('button', { name: /^Up next/ }))
   expect(screen.getByText('Second')).toBeTruthy()
   act(() => void handleBack())
   expect(screen.queryByText('Second')).toBeNull()
-  act(() => void handleBack())
-  expect(screen.queryByRole('dialog', { name: 'Player menu' })).toBeNull()
   expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy()
+})
+
+test('album covers are the real ones by default, and one setting changes them everywhere', () => {
+  openPlayer()
+  expect(useSettings.getState().covers).toBe('original')
+  fireEvent.click(screen.getByRole('button', { name: 'More' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Original cover' }))
+  expect(useSettings.getState().covers).toBe('dither')
+  fireEvent.click(screen.getByRole('button', { name: 'Original cover' }))
+  expect(useSettings.getState().covers).toBe('original')
 })
 
 test('dragging the progress bar seeks once, on release, and never closes the player', () => {

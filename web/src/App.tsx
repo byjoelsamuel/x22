@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from './state/auth'
 import { bindBackButton, useBack } from './state/back'
 import { bindPlayer, usePlayer } from './state/player'
@@ -6,6 +6,7 @@ import { useSettings } from './state/settings'
 import { TabContext } from './state/tabs'
 import { useUi } from './state/ui'
 import './ui/app.css'
+import './ui/shell.css'
 import ConnectHomelab from './ui/ConnectHomelab'
 import DynamicAccent from './ui/DynamicAccent'
 import Home from './ui/Home'
@@ -19,6 +20,7 @@ import NowPlaying from './ui/NowPlaying'
 import Onboarding from './ui/Onboarding'
 import Settings from './ui/Settings'
 import { useEdgeBack } from './ui/useEdgeBack'
+import { useLeaving } from './ui/useLeaving'
 
 /** One tab. Kept in the page but hidden while another tab is open. */
 function TabView({ active, visit, reset, children }: { active: boolean; visit: number; reset: number; children: ReactNode }) {
@@ -43,22 +45,18 @@ export default function App() {
   const [libraryVersion, setLibraryVersion] = useState(0)
   const [visits, setVisits] = useState<Partial<Record<TabId, number>>>({ home: 1 })
   const [resets, setResets] = useState<Partial<Record<TabId, number>>>({})
-  const scrolls = useRef<Partial<Record<TabId, number>>>({})
 
   function openTab(next: TabId) {
     if (next === tab) {
       // Tapping the open tab goes back to its start.
       setResets((r) => ({ ...r, [tab]: (r[tab] ?? 0) + 1 }))
-      window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    scrolls.current[tab] = window.scrollY
     setVisits((v) => ({ ...v, [next]: (v[next] ?? 0) + 1 }))
     setTab(next)
   }
-  useLayoutEffect(() => {
-    window.scrollTo(0, scrolls.current[tab] ?? 0)
-  }, [tab])
+  const over = lyricsOpen ? 'lyrics' : playerOpen ? 'player' : null
+  const leaving = useLeaving(over)
   const tabInfo = (id: TabId) => ({ active: tab === id, visit: visits[id] ?? 0, reset: resets[id] ?? 0 })
 
   useEffect(() => {
@@ -119,7 +117,7 @@ export default function App() {
   return (
     <div className="shell">
       <DynamicAccent />
-      {tab === 'home' && (
+      {visits.home && (
         <TabView {...tabInfo('home')}>
           <Home onOpenPlayer={() => setPlayerOpen(true)} />
         </TabView>
@@ -134,15 +132,22 @@ export default function App() {
           <Import onLibraryChanged={() => setLibraryVersion((v) => v + 1)} />
         </TabView>
       )}
-      {tab === 'settings' && (
+      {visits.settings && (
         <TabView {...tabInfo('settings')}>
           <Settings />
         </TabView>
       )}
       {!playerOpen && <MiniPlayer onOpen={() => setPlayerOpen(true)} />}
       <Nav tab={tab} onTab={openTab} />
-      {playerOpen && !lyricsOpen && <NowPlaying onClose={() => setPlayerOpen(false)} onLyrics={() => setLyricsOpen(true)} />}
-      {lyricsOpen && <LyricsScreen onClose={() => setLyricsOpen(false)} />}
+      {(over || leaving) && (
+        <div className={`over ${over ? '' : 'leaving'}`} aria-hidden={!over} key={over ?? leaving}>
+          {(over ?? leaving) === 'lyrics' ? (
+            <LyricsScreen onClose={() => setLyricsOpen(false)} />
+          ) : (
+            <NowPlaying onClose={() => setPlayerOpen(false)} onLyrics={() => setLyricsOpen(true)} />
+          )}
+        </div>
+      )}
       {connectOpen && (
         <div className="sheet" role="dialog" aria-label="Connect homelab">
           <ConnectHomelab onDone={closeConnect} onSkip={closeConnect} skipLabel="Cancel" />

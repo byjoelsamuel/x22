@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Album, AlbumListType, Artist, Playlist, Song } from '../api/types'
 import { useApi, useAuth } from '../state/auth'
 import { useBack } from '../state/back'
@@ -6,15 +6,19 @@ import { usePlayer } from '../state/player'
 import { useTab } from '../state/tabs'
 import ConnectCard from './ConnectCard'
 import DitherImage from './DitherImage'
-import { IconBack, IconSearch, IconShuffle } from './icons'
+import { IconAlbum, IconArtist, IconChevron, IconHeart, IconQueue, IconSearch, IconShuffle } from './icons'
+import Screen from './Screen'
 import TrackList from './TrackList'
 
-type Tab = 'albums' | 'artists' | 'playlists' | 'liked'
-type View =
-  | { kind: 'root' }
-  | { kind: 'album'; id: string }
-  | { kind: 'artist'; id: string }
-  | { kind: 'playlist'; id: string }
+type List = 'playlists' | 'artists' | 'albums' | 'liked'
+type View = { kind: List } | { kind: 'album' | 'artist' | 'playlist'; id: string }
+
+const LISTS: { kind: List; name: string; icon: ReactNode }[] = [
+  { kind: 'playlists', name: 'Playlists', icon: <IconQueue /> },
+  { kind: 'artists', name: 'Artists', icon: <IconArtist /> },
+  { kind: 'albums', name: 'Albums', icon: <IconAlbum /> },
+  { kind: 'liked', name: 'Liked songs', icon: <IconHeart /> },
+]
 
 const SORTS: { id: AlbumListType; name: string }[] = [
   { id: 'newest', name: 'Recently added' },
@@ -50,100 +54,136 @@ export default function Library({ refreshKey = 0 }: { refreshKey?: number }) {
   const connected = useAuth((s) => !!s.creds)
   if (!connected) {
     return (
-      <div className="page">
-        <header className="page-head">
-          <h1 className="dot page-title">Library</h1>
-        </header>
+      <Screen title="Library">
         <ConnectCard
           title="Your library lives on your homelab"
           body="Connect Navidrome to browse albums, artists and playlists and stream them in lossless."
         />
-      </div>
+      </Screen>
     )
   }
   return <LibraryBrowser refreshKey={refreshKey} />
 }
 
+/** The front page, with everything opened from it stacked on top. Each keeps its own place. */
 function LibraryBrowser({ refreshKey }: { refreshKey: number }) {
-  const [tab, setTab] = useState<Tab>('albums')
-  const [stack, setStack] = useState<View[]>([{ kind: 'root' }])
+  const [stack, setStack] = useState<View[]>([])
   const [query, setQuery] = useState('')
   const [debounced, setDebounced] = useState('')
-  const view = stack[stack.length - 1]
   const { active, reset } = useTab()
-  const rootScroll = useRef(0)
-  const push = (v: View) => {
-    if (stack.length === 1) rootScroll.current = window.scrollY
-    setStack((s) => [...s, v])
-  }
-  const pop = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s))
+  const push = (v: View) => setStack((s) => [...s, v])
+  const pop = () => setStack((s) => s.slice(0, -1))
   useBack(active && !!query, () => setQuery(''))
-  useBack(active && stack.length > 1, pop)
+  useBack(active && stack.length > 0, pop)
 
-  // Library tapped again: back to the first screen.
+  // Library tapped again: back to the front page.
   useEffect(() => {
     if (!reset) return
-    rootScroll.current = 0
-    setStack([{ kind: 'root' }])
+    setStack([])
     setQuery('')
   }, [reset])
-
-  // A new screen starts at the top; coming back lands where you left the list.
-  const depth = stack.length
-  const lastDepth = useRef(depth)
-  useLayoutEffect(() => {
-    if (lastDepth.current === depth) return
-    lastDepth.current = depth
-    window.scrollTo(0, depth === 1 ? rootScroll.current : 0)
-  }, [depth])
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query.trim()), 300)
     return () => clearTimeout(t)
   }, [query])
 
-  const root = (
-    <div className="page">
-      <header className="page-head">
-        <h1 className="dot page-title">Library</h1>
-      </header>
-      <label className="search">
-        <IconSearch />
-        <input
-          type="search"
-          placeholder="Songs, albums, artists"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="Search"
-        />
-      </label>
-      {debounced ? (
-        <SearchResults query={debounced} onAlbum={(id) => push({ kind: 'album', id })} onArtist={(id) => push({ kind: 'artist', id })} />
-      ) : (
-        <>
-          <div className="segmented" role="tablist">
-            {(['albums', 'artists', 'playlists', 'liked'] as Tab[]).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-                {t[0].toUpperCase() + t.slice(1)}
-              </button>
-            ))}
-          </div>
-          {tab === 'albums' && <Albums refreshKey={refreshKey} onOpen={(id) => push({ kind: 'album', id })} />}
-          {tab === 'artists' && <Artists onOpen={(id) => push({ kind: 'artist', id })} />}
-          {tab === 'playlists' && <Playlists refreshKey={refreshKey} onOpen={(id) => push({ kind: 'playlist', id })} />}
-          {tab === 'liked' && <Liked />}
-        </>
-      )}
-    </div>
-  )
+  const open = {
+    album: (id: string) => push({ kind: 'album', id }),
+    artist: (id: string) => push({ kind: 'artist', id }),
+    playlist: (id: string) => push({ kind: 'playlist', id }),
+  }
+  const show = (v: View) => {
+    if (v.kind === 'album') return <AlbumView id={v.id} onBack={pop} />
+    if (v.kind === 'artist') return <ArtistView id={v.id} onBack={pop} onAlbum={open.album} />
+    if (v.kind === 'playlist') return <PlaylistView id={v.id} onBack={pop} />
+    return (
+      <Screen title={LISTS.find((l) => l.kind === v.kind)!.name} onBack={pop}>
+        {v.kind === 'albums' && <Albums refreshKey={refreshKey} onOpen={open.album} />}
+        {v.kind === 'artists' && <Artists onOpen={open.artist} />}
+        {v.kind === 'playlists' && <Playlists refreshKey={refreshKey} onOpen={open.playlist} />}
+        {v.kind === 'liked' && <Liked />}
+      </Screen>
+    )
+  }
 
+  const gone = useGone(stack)
+  const covered = (i: number) => (i < stack.length ? { inert: true, 'aria-hidden': true } : {})
   return (
     <>
-      {view.kind === 'album' && <AlbumView key={view.id} id={view.id} onBack={pop} />}
-      {view.kind === 'artist' && <ArtistView key={view.id} id={view.id} onBack={pop} onAlbum={(id) => push({ kind: 'album', id })} />}
-      {view.kind === 'playlist' && <PlaylistView key={view.id} id={view.id} onBack={pop} />}
-      {/* Stays loaded behind an open album, so going back is instant and keeps your place. */}
-      <div hidden={view.kind !== 'root'}>{root}</div>
+      <div {...covered(0)}>
+        <Screen title="Library">
+          <label className="search">
+            <IconSearch />
+            <input
+              type="search"
+              placeholder="Songs, albums, artists"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search"
+            />
+          </label>
+          {debounced ? (
+            <SearchResults query={debounced} onAlbum={open.album} onArtist={open.artist} />
+          ) : (
+            <>
+              <ul className="rows">
+                {LISTS.map((l) => (
+                  <li key={l.kind}>
+                    <button onClick={() => push({ kind: l.kind })}>
+                      {l.icon}
+                      <span>{l.name}</span>
+                      <span />
+                      <IconChevron />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <RecentlyAdded refreshKey={refreshKey} onOpen={open.album} />
+            </>
+          )}
+        </Screen>
+      </div>
+      {/* One list, so a closing screen keeps its content and scroll while it slides away. */}
+      {[...stack.map((view, at) => ({ view, at })), ...(gone ? [gone] : [])].map(({ view, at }) => {
+        const leaving = at >= stack.length
+        return (
+          <div key={viewKey(view, at)} className={`pushed ${leaving ? 'leaving' : ''}`} {...(leaving ? { inert: true, 'aria-hidden': true } : covered(at + 1))}>
+            {show(view)}
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+const viewKey = (v: View, depth: number) => `${depth}:${v.kind}:${'id' in v ? v.id : ''}`
+
+/** The screen that was just closed, while it slides away. */
+function useGone(stack: View[]) {
+  const [seen, setSeen] = useState(stack)
+  const [closed, setClosed] = useState<{ view: View; at: number } | null>(null)
+  if (seen !== stack) {
+    setSeen(stack)
+    setClosed(stack.length < seen.length ? { view: seen[seen.length - 1], at: seen.length - 1 } : null)
+  }
+  useEffect(() => {
+    if (!closed) return
+    const t = setTimeout(() => setClosed(null), 240)
+    return () => clearTimeout(t)
+  }, [closed])
+  return closed
+}
+
+function RecentlyAdded({ onOpen, refreshKey }: { onOpen: (id: string) => void; refreshKey: number }) {
+  const api = useApi()!
+  const { visit } = useTab()
+  const { data, error } = useLoad(() => api.albumList('newest', 20, 0), [visit, refreshKey])
+  return (
+    <>
+      <h2 className="section-title">Recently added</h2>
+      {error && <p className="error">{error}</p>}
+      <AlbumGrid albums={data ?? []} onOpen={onOpen} />
     </>
   )
 }
@@ -221,12 +261,13 @@ function Artists({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, error } = useLoad<Artist[]>(() => api.artists(), [visit])
   if (error) return <p className="error">{error}</p>
   return (
-    <ul className="list">
+    <ul className="rows plain">
       {(data ?? []).map((a) => (
         <li key={a.id}>
           <button onClick={() => onOpen(a.id)}>
             <span>{a.name}</span>
             <span className="muted small mono">{a.albumCount ?? 0}</span>
+            <IconChevron />
           </button>
         </li>
       ))}
@@ -241,12 +282,13 @@ function Playlists({ onOpen, refreshKey }: { onOpen: (id: string) => void; refre
   if (error) return <p className="error">{error}</p>
   if (data && !data.length) return <p className="muted empty">No playlists yet. Create them in Navidrome.</p>
   return (
-    <ul className="list">
+    <ul className="rows plain">
       {(data ?? []).map((p) => (
         <li key={p.id}>
           <button onClick={() => onOpen(p.id)}>
             <span>{p.name}</span>
             <span className="muted small mono">{p.songCount ?? 0}</span>
+            <IconChevron />
           </button>
         </li>
       ))}
@@ -290,7 +332,7 @@ function SearchResults({ query, onAlbum, onArtist }: { query: string; onAlbum: (
   )
 }
 
-function DetailHeader(props: { title: string; sub?: string; cover?: string; songs: Song[]; onBack: () => void }) {
+function DetailHeader(props: { title: string; sub?: string; cover?: string; songs: Song[] }) {
   const api = useApi()!
   const play = (shuffle: boolean) => {
     const p = usePlayer.getState()
@@ -298,10 +340,6 @@ function DetailHeader(props: { title: string; sub?: string; cover?: string; song
     p.playQueue(props.songs, shuffle ? Math.floor(Math.random() * props.songs.length) : 0)
   }
   return (
-    <>
-      <button className="icon-btn" onClick={props.onBack} aria-label="Back">
-        <IconBack />
-      </button>
       <div className="detail-head">
         <DitherImage src={api.coverUrl(props.cover, 500)} grid={112} className="detail-art" alt={props.title} />
         <h1 className="detail-title">{props.title}</h1>
@@ -315,68 +353,51 @@ function DetailHeader(props: { title: string; sub?: string; cover?: string; song
           </button>
         </div>
       </div>
-    </>
   )
 }
 
-/** Something didn't load: still offer the way back. */
-function LoadError({ message, onBack }: { message: string; onBack: () => void }) {
+/** While it loads, or when it couldn't: still offer the way back. */
+function Pending({ message, onBack }: { message?: string | null; onBack: () => void }) {
   return (
-    <div className="page">
-      <button className="icon-btn" onClick={onBack} aria-label="Back">
-        <IconBack />
-      </button>
-      <p className="error">{message}</p>
-    </div>
+    <Screen title="" plain onBack={onBack}>
+      {message && <p className="error">{message}</p>}
+    </Screen>
   )
 }
 
 function AlbumView({ id, onBack }: { id: string; onBack: () => void }) {
   const api = useApi()!
   const { data, error } = useLoad(() => api.album(id), [id])
-  if (error) return <LoadError message={error} onBack={onBack} />
-  if (!data) return <div className="page" />
+  if (!data) return <Pending message={error} onBack={onBack} />
   const songs = data.song ?? []
   return (
-    <div className="page">
-      <DetailHeader
-        title={data.name}
-        sub={[data.artist, data.year].filter(Boolean).join(' · ')}
-        cover={data.coverArt}
-        songs={songs}
-        onBack={onBack}
-      />
+    <Screen title={data.name} plain onBack={onBack}>
+      <DetailHeader title={data.name} sub={[data.artist, data.year].filter(Boolean).join(' · ')} cover={data.coverArt} songs={songs} />
       <TrackList songs={songs} numbered />
-    </div>
+    </Screen>
   )
 }
 
 function ArtistView({ id, onBack, onAlbum }: { id: string; onBack: () => void; onAlbum: (id: string) => void }) {
   const api = useApi()!
   const { data, error } = useLoad(() => api.artist(id), [id])
-  if (error) return <LoadError message={error} onBack={onBack} />
-  if (!data) return <div className="page" />
+  if (!data) return <Pending message={error} onBack={onBack} />
   return (
-    <div className="page">
-      <button className="icon-btn" onClick={onBack} aria-label="Back">
-        <IconBack />
-      </button>
-      <h1 className="dot page-title">{data.name}</h1>
+    <Screen title={data.name} onBack={onBack}>
       <AlbumGrid albums={data.album ?? []} onOpen={onAlbum} />
-    </div>
+    </Screen>
   )
 }
 
 function PlaylistView({ id, onBack }: { id: string; onBack: () => void }) {
   const api = useApi()!
   const { data, error } = useLoad(() => api.playlist(id), [id])
-  if (error) return <LoadError message={error} onBack={onBack} />
-  if (!data) return <div className="page" />
+  if (!data) return <Pending message={error} onBack={onBack} />
   const songs = data.entry ?? []
   return (
-    <div className="page">
-      <DetailHeader title={data.name} sub={`${songs.length} tracks`} cover={data.coverArt} songs={songs} onBack={onBack} />
+    <Screen title={data.name} plain onBack={onBack}>
+      <DetailHeader title={data.name} sub={`${songs.length} tracks`} cover={data.coverArt} songs={songs} />
       <TrackList songs={songs} />
-    </div>
+    </Screen>
   )
 }
