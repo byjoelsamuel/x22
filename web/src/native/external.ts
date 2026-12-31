@@ -2,9 +2,9 @@ import { registerPlugin } from '@capacitor/core'
 import { create } from 'zustand'
 import { balanceDb, externalEqBands, type DpBand } from '../audio/eq'
 import { activeFilters, effectivePreamp, useSettings } from '../state/settings'
-import { isNative } from './platform'
+import { desktop, isNative } from './platform'
 
-/** Another app's playback (YouTube Music first), as reported by Android's media sessions. */
+/** Another app's playback (YouTube Music first), as reported by Android's or Windows' media controls. */
 export interface ExternalState {
   active: boolean
   package?: string
@@ -41,9 +41,9 @@ interface ExternalMediaPlugin {
 const plugin = registerPlugin<ExternalMediaPlugin>('ExternalMedia')
 
 interface ExternalStore {
-  /** Running inside the APK, where other apps can be controlled. */
+  /** Running inside the Android or Windows app, where other apps can be controlled. */
   available: boolean
-  /** Notification access granted. */
+  /** Notification access granted (Windows doesn't ask). */
   granted: boolean
   state: ExternalState | null
   art: string | null
@@ -81,18 +81,31 @@ export function positionNow(s: ExternalState | null, now = Date.now()): number {
 
 export function externalControl(action: ExternalAction, positionSec?: number) {
   if (!useExternal.getState().available) return
-  void plugin.control({ action, position: positionSec !== undefined ? Math.round(positionSec * 1000) : undefined })
+  const o = { action, position: positionSec !== undefined ? Math.round(positionSec * 1000) : undefined }
+  void (desktop()?.media ?? plugin).control(o)
 }
 
 export const openAccessSettings = () => plugin.openAccessSettings()
-export const openExternalApp = () => plugin.openApp()
+export const openExternalApp = () => desktop()?.media.open() ?? plugin.openApp()
 export const setExternalPrefs = (dither: boolean) => {
-  if (useExternal.getState().available) void plugin.setPrefs({ dither })
+  if (isNative()) void plugin.setPrefs({ dither })
 }
 
 let bound = false
 export function bindExternal() {
-  if (bound || !isNative()) return
+  if (bound) return
+  const media = desktop()?.media
+  if (media) {
+    bound = true
+    media.onState(applyExternalState)
+    void media.start().then((state) => {
+      if (!state) return
+      useExternal.setState({ available: true, granted: true })
+      applyExternalState(state)
+    })
+    return
+  }
+  if (!isNative()) return
   bound = true
   useExternal.setState({ available: true })
   void plugin.addListener('state', applyExternalState)

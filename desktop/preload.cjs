@@ -6,6 +6,12 @@ contextBridge.exposeInMainWorld('x22desktop', {
   setTheme: (theme) => ipcRenderer.invoke('theme', theme),
   download: (o) => ipcRenderer.invoke('update-download', o),
   install: () => ipcRenderer.invoke('update-install'),
+  media: {
+    start: () => ipcRenderer.invoke('media-start'),
+    control: (o) => ipcRenderer.invoke('media-control', o),
+    open: () => ipcRenderer.invoke('media-open'),
+    onState: (cb) => ipcRenderer.on('media-state', (_e, state) => cb(state)),
+  },
   onProgress: (cb) => {
     const fn = (_e, fraction) => cb(fraction)
     ipcRenderer.on('update-progress', fn)

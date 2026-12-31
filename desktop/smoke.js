@@ -1,11 +1,12 @@
-// Drives the real app against a pretend Navidrome: connect, play, skip, close, reopen.
+// Drives the real app against a pretend Navidrome: connect, play, skip, follow another player, close, reopen.
 //   node smoke.js                 the app from this folder
 //   node smoke.js path\to\x22.exe  an installed one
 import { spawn } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const RATE = 44100
 const SECONDS = 20
@@ -25,8 +26,25 @@ wav.writeUInt32LE(wav.length - 44, 40)
 for (let i = 0; i < RATE * SECONDS; i++) wav.writeInt16LE(Math.round(Math.sin(i / 20) * 6000), 44 + i * 2)
 
 const songs = ['Blinding Lights', 'Nightcall', 'Resonance'].map((title, i) => ({ id: `s${i}`, title, artist: 'Artist', album: 'Album', duration: SECONDS, suffix: 'flac', bitDepth: 24, samplingRate: 96000 }))
+// A web player in Edge, announcing its songs to Windows the way YouTube Music does.
+const OTHER_PLAYER = `<title>Other</title><audio src="/stream" loop></audio><script>
+  const a = document.querySelector('audio'), c = document.createElement('canvas'), m = navigator.mediaSession
+  c.width = c.height = 300
+  c.getContext('2d').fillStyle = 'tomato'
+  c.getContext('2d').fillRect(0, 0, 300, 300)
+  const show = (title) => (m.metadata = new MediaMetadata({ title, artist: 'Someone', artwork: [{ src: c.toDataURL(), sizes: '300x300', type: 'image/png' }] }))
+  show('Other song')
+  m.setActionHandler('play', () => a.play())
+  m.setActionHandler('pause', () => a.pause())
+  m.setActionHandler('nexttrack', () => show('Another song'))
+  a.play()
+</script>`
 const server = createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
+  if (req.url === '/other') {
+    res.setHeader('Content-Type', 'text/html')
+    return res.end(OTHER_PLAYER)
+  }
   const method = new URL(req.url, 'http://x').pathname.split('/').pop().replace('.view', '')
   if (method === 'stream') {
     const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '')
@@ -43,13 +61,25 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r))
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const exe = process.argv[2] ?? (await import('electron')).default
 const data = mkdtempSync(join(tmpdir(), 'x22-smoke-'))
+const go = join(data, 'go')
+let other = null
+/** Something else starts playing: Edge on Windows, a stand-in for the helper elsewhere. */
+function startOther() {
+  if (process.platform !== 'win32') return writeFileSync(go, '')
+  const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles].map((dir) => join(dir ?? '', 'Microsoft/Edge/Application/msedge.exe')).find((f) => existsSync(f))
+  if (!edge) throw new Error('Edge is missing')
+  other = spawn(edge, [`--user-data-dir=${mkdtempSync(join(tmpdir(), 'x22-edge-'))}`, '--no-first-run', '--autoplay-policy=no-user-gesture-required', `http://127.0.0.1:${server.address().port}/other`], { stdio: 'ignore' })
+}
 let port = 9300 + Math.floor(Math.random() * 500)
 
 async function open() {
   port++
   const args = [...(process.argv[2] ? [] : ['.']), `--remote-debugging-port=${port}`, `--user-data-dir=${data}`]
   if (process.platform === 'linux') args.push('--no-sandbox')
-  const app = spawn(exe, args, { stdio: ['ignore', 'inherit', 'inherit'] })
+  const app = spawn(exe, args, {
+    stdio: ['ignore', 'inherit', 'inherit'],
+    env: { ...process.env, X22_MEDIA: fileURLToPath(new URL('media/stand-in.js', import.meta.url)), X22_GO: go },
+  })
   let page
   for (let i = 0; i < 60 && !page; i++) {
     await sleep(500)
@@ -130,6 +160,24 @@ try {
   await x22.until('the next song', `document.querySelector('.np-title').textContent !== ${JSON.stringify(first)} && ${seconds} >= 1`)
   const media = await x22.run(`navigator.mediaSession.metadata?.title + '|' + navigator.mediaSession.playbackState`)
   if (!media.endsWith('|playing')) throw new Error(`Windows' media controls would show ${media}`)
+
+  // Another player starts: x22 pauses, shows it and controls it.
+  const title = `document.querySelector('.np-title')?.textContent`
+  startOther()
+  await x22.until('x22 to follow the other player', `${title} === 'Other song' && ${button('/^Pause$/')}`)
+  await x22.until('x22 to pause', `navigator.mediaSession.playbackState === 'paused'`)
+  await x22.until('its cover', `document.querySelector('.np-art')?.src?.startsWith('data:image/')`)
+  await x22.run(`${button('/^More$/')}.click()`)
+  await x22.until('the menu', button('/^Vinyl mode$/'))
+  await x22.run(`${button('/^Vinyl mode$/')}.click(); ${button('/^Close menu$/')}.click()`)
+  await sleep(1500)
+  await x22.shot('vinyl')
+  await x22.run(`${button('/^Pause$/')}.click()`)
+  await x22.until('the other player to pause', button('/^Play$/'))
+  await x22.run(`${button('/^Next$/')}.click()`)
+  await x22.until('the other player to skip', `${title} === 'Another song'`)
+  other?.kill()
+
   // Files outside the app, and updates from anywhere but x22's releases, are refused.
   const escape = await x22.run(`fetch('/..%2fpackage.json').then((r) => r.status)`)
   if (escape !== 404) throw new Error(`Files outside the app are readable (${escape})`)
@@ -143,12 +191,13 @@ try {
   x22 = await open()
   await x22.until('to still be connected after reopening', `!!${button('/^(Shuffle|Library)/')}`)
   await x22.close()
-  console.log(`OK: x22 ${version} connects, plays, skips, saves its settings and closes (${media})`)
+  console.log(`OK: x22 ${version} connects, plays, skips, follows another player, saves its settings and closes (${media})`)
   server.closeAllConnections()
   process.exit(0)
 } catch (e) {
   console.error(e)
   await x22.shot('failed').catch(() => {})
   x22.app.kill()
+  other?.kill()
   process.exit(1)
 }

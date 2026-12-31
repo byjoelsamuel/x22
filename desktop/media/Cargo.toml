@@ -1,0 +1,16 @@
+[package]
+name = "x22-media"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "Tells x22 what other Windows apps are playing, and passes on play, pause, skip and seek"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = ["Foundation", "Foundation_Collections", "Media", "Media_Control", "Storage_Streams"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { externalControl, positionNow, useExternal } from '../native/external'
 import { haptic } from '../native/haptics'
+import { desktop } from '../native/platform'
 import { qualityBadge, type Badge } from '../ui/format'
 import { api } from './auth'
 import { usePlayer } from './player'
@@ -62,6 +63,12 @@ function currentInput(): PickInput {
 
 export const activeSource = (): Source => pickSource(currentInput())
 
+/** Jump ahead or back in whatever is playing. */
+export function skipBy(seconds: number) {
+  const time = activeSource() === 'external' ? positionNow(useExternal.getState().state) : usePlayer.getState().time
+  sourceActions.seek(Math.max(0, time + seconds))
+}
+
 /** Remember the last source that played (call once at startup). */
 export function bindSource() {
   const track = () => {
@@ -71,6 +78,27 @@ export function bindSource() {
   }
   usePlayer.subscribe(track)
   useExternal.subscribe(track)
+  if (desktop()) bindTurns()
+}
+
+/**
+ * Whoever starts last keeps playing and the other pauses, so two songs never overlap.
+ * Android does this by itself; Windows doesn't.
+ */
+export function bindTurns() {
+  let x22 = usePlayer.getState().playing
+  let other = !!useExternal.getState().state?.playing
+  const check = () => {
+    const now = currentInput()
+    const x22Started = now.x22Playing && !x22
+    const otherStarted = now.extPlaying && !other
+    x22 = now.x22Playing
+    other = now.extPlaying
+    if (x22Started && now.extPlaying) externalControl('pause')
+    else if (otherStarted && now.x22Playing) usePlayer.getState().toggle()
+  }
+  const stops = [usePlayer.subscribe(check), useExternal.subscribe(check)]
+  return () => stops.forEach((stop) => stop())
 }
 
 /** Transport controls for the active source. */
