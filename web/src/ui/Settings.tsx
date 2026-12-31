@@ -6,6 +6,7 @@ import { isNative } from '../native/platform'
 import { disconnectHomelab, useUi } from '../state/ui'
 import { GESTURE_ACTIONS, useSettings, type GestureAction, type SettingsState } from '../state/settings'
 import { Switch } from './Home'
+import Colours from './Colours'
 import PlaybackCheck from './PlaybackCheck'
 import Screen from './Screen'
 import Updates from './Updates'
@@ -44,10 +45,10 @@ export default function Settings() {
         <section className="card">
           <h2 className="label">Other apps</h2>
           <p className="muted small">
-            Follow and control YouTube Music (or whatever is playing) from x22 and its widget.
+            Follow and control YouTube Music (or whatever is playing) from x22{isNative() && ' and its widget'}.
           </p>
           <Row
-            label={ext.granted ? 'Access granted' : 'Notification access'}
+            label={!ext.granted ? 'Notification access' : isNative() ? 'Access granted' : 'Windows media controls'}
             hint={ext.granted ? (ext.state?.active ? `Following ${ext.state.app}` : 'Nothing playing in other apps') : 'Needed to see other players'}
           >
             {ext.granted ? (
@@ -60,12 +61,14 @@ export default function Settings() {
               </button>
             )}
           </Row>
-          <Row
-            label="EQ on other apps"
-            hint={`Experimental · ${eqStatusText(ext.eqStatus, ext.state?.app)}. Uses your EQ, preset or IEM profile and balance — not crossfeed, mono or dither.`}
-          >
-            <Switch on={s.eqOtherApps} onChange={(v) => s.set({ eqOtherApps: v })} label="EQ on other apps" />
-          </Row>
+          {isNative() && (
+            <Row
+              label="EQ on other apps"
+              hint={`Experimental · ${eqStatusText(ext.eqStatus, ext.state?.app)}. Uses your EQ, preset or IEM profile and balance — not crossfeed, mono or dither.`}
+            >
+              <Switch on={s.eqOtherApps} onChange={(v) => s.set({ eqOtherApps: v })} label="EQ on other apps" />
+            </Row>
+          )}
         </section>
       )}
 
@@ -154,11 +157,12 @@ export default function Settings() {
         <h2 className="label">Appearance</h2>
         <div className="segmented">
           {(['system', 'dark', 'light'] as const).map((t) => (
-            <button key={t} className={s.theme === t ? 'on' : ''} onClick={() => s.set({ theme: t })}>
+            <button key={t} className={s.theme === t && !s.background ? 'on' : ''} onClick={() => s.set({ theme: t, background: null })}>
               {t[0].toUpperCase() + t.slice(1)}
             </button>
           ))}
         </div>
+        <Colours />
         <h3 className="label">Album covers</h3>
         <div className="segmented">
           {(['original', 'dither'] as const).map((c) => (
@@ -170,6 +174,21 @@ export default function Settings() {
         <p className="muted small">
           {s.covers === 'original' ? 'The real cover of whatever is playing, everywhere in x22' : 'Covers redrawn in pastel pixels, everywhere in x22'}
         </p>
+        <Row label="Vinyl mode" hint="The player becomes a turntable. Also in the player's ⋯ menu">
+          <Switch on={s.vinyl} onChange={(v) => s.set({ vinyl: v })} label="Vinyl mode" />
+        </Row>
+        {s.vinyl && (
+          <>
+            <h3 className="label">Record</h3>
+            <div className="segmented">
+              {(['black', 'theme', 'cover'] as const).map((r) => (
+                <button key={r} className={s.record === r ? 'on' : ''} onClick={() => s.set({ record: r })}>
+                  {{ black: 'Black', theme: 'My colour', cover: 'From cover' }[r]}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <Row label="Dynamic colour" hint="Tint the player with a colour from the album art">
           <Switch on={s.dynamicColor} onChange={(v) => s.set({ dynamicColor: v })} label="Dynamic colour" />
         </Row>

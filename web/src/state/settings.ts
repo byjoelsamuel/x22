@@ -44,6 +44,13 @@ export interface SettingsState {
   maxBitRate: number
   matchSampleRate: boolean
   theme: 'system' | 'dark' | 'light'
+  /** Your own colours, as #rrggbb. Null = x22's. A background replaces the light/dark theme. */
+  colour: string | null
+  background: string | null
+  /** The player as a turntable. */
+  vinyl: boolean
+  /** What the record is pressed in. */
+  record: 'black' | 'theme' | 'cover'
   /** Bar visualizer in the player and on the widget. */
   visualizer: boolean
   /** Tint the player with a colour taken from the album art. */
@@ -93,6 +100,10 @@ export const useSettings = create<SettingsState>()(
       maxBitRate: 0,
       matchSampleRate: true,
       theme: 'system',
+      colour: null,
+      background: null,
+      vinyl: false,
+      record: 'black',
       covers: 'original',
       dynamicColor: true,
       visualizer: true,
