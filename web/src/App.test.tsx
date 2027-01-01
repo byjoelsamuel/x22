@@ -125,6 +125,15 @@ test('vinyl mode turns the player into a turntable, and stays on', () => {
   for (const name of ['Play', 'Previous', 'Next']) expect(screen.getByRole('button', { name })).toBeTruthy()
   expect(screen.getByRole('slider', { name: 'Seek' })).toBeTruthy()
 
+  act(() => void handleBack())
+  // Lyrics go where the title is, instead of opening their own screen.
+  fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }))
+  expect(document.querySelector('.np-meta .np-words')).toBeTruthy()
+  expect(document.querySelector('.deck .record')).toBeTruthy()
+  expect(screen.queryByRole('dialog', { name: 'Lyrics screen' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }))
+  expect(document.querySelector('.np-words')).toBeNull()
+
   // With nothing playing the deck is empty, not a blank screen.
   act(() => usePlayer.setState({ queue: [], index: -1, playing: false }))
   expect(document.querySelector('.deck .record')).toBeNull()
