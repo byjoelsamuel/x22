@@ -141,6 +141,29 @@ test('vinyl mode turns the player into a turntable, and stays on', () => {
   act(() => useSettings.setState({ vinyl: false }))
 })
 
+test('a button and the F key fill the screen, where that is possible', () => {
+  let filled: Element | null = null
+  const change = (to: Element | null) => async () => {
+    filled = to
+    document.dispatchEvent(new Event('fullscreenchange'))
+  }
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => filled })
+  Object.assign(document, { exitFullscreen: change(null) })
+  document.documentElement.requestFullscreen = change(document.documentElement)
+
+  const { unmount } = render(<App />)
+  expect(screen.queryByRole('button', { name: 'Full screen' })).toBeNull()
+  unmount()
+  Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true })
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+  expect(filled).toBe(document.documentElement)
+  expect(screen.getByRole('button', { name: 'Exit full screen' })).toBeTruthy()
+  act(() => void fireEvent.keyDown(document.body, { key: 'f' }))
+  expect(filled).toBeNull()
+  Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: false })
+})
+
 test('album covers are the real ones by default, and one setting changes them everywhere', () => {
   openPlayer()
   expect(useSettings.getState().covers).toBe('original')

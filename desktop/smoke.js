@@ -127,7 +127,10 @@ async function open() {
       throw new Error('x22 did not close')
     }
   }
-  return { app, run, until, shot, close, problems }
+  const press = async (key) => {
+    for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: 122 })
+  }
+  return { app, run, until, shot, close, press, problems }
 }
 
 const button = (label) => `[...document.querySelectorAll('button')].find((b) => (b.ariaLabel ?? b.textContent).trim().match(${label}))`
@@ -172,6 +175,12 @@ try {
   await x22.run(`${button('/^Vinyl mode$/')}.click(); ${button('/^Close menu$/')}.click()`)
   await sleep(1500)
   await x22.shot('vinyl')
+  await x22.run(`${button('/^Full screen$/')}.click()`)
+  await x22.until('the window to fill the screen', `${button('/^Exit full screen$/')} && innerWidth === screen.width && innerHeight === screen.height`)
+  await sleep(500)
+  await x22.shot('fullscreen')
+  await x22.press('F11')
+  await x22.until('the window to go back', `${button('/^Full screen$/')} && innerHeight < screen.height`)
   await x22.run(`${button('/^Pause$/')}.click()`)
   await x22.until('the other player to pause', button('/^Play$/'))
   await x22.run(`${button('/^Next$/')}.click()`)

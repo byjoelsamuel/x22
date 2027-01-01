@@ -7,6 +7,7 @@ import DitherImage from './DitherImage'
 import { useSwipe } from './gestures'
 import { haptic } from '../native/haptics'
 import { fmtTime } from './format'
+import FullscreenButton from './FullscreenButton'
 import { IconBackward, IconDown, IconForward, IconLyrics, IconMore, IconPauseBig, IconPlayBig } from './icons'
 import Lyrics from './Lyrics'
 import PlayerMenu from './PlayerMenu'
@@ -197,6 +198,7 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
           </button>
           {np && (
             <>
+              <FullscreenButton />
               <button className={`icon-btn ${words ? 'on' : ''}`} onClick={showLyrics} aria-label="Lyrics" aria-pressed={vinyl ? words : undefined}>
                 <IconLyrics width={28} height={28} />
               </button>

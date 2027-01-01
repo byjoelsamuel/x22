@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { desktop } from './native/platform'
 import { useAuth } from './state/auth'
 import { bindBackButton, useBack } from './state/back'
 import { bindPlayer, usePlayer } from './state/player'
@@ -10,6 +11,7 @@ import './ui/app.css'
 import './ui/shell.css'
 import ConnectHomelab from './ui/ConnectHomelab'
 import DynamicAccent from './ui/DynamicAccent'
+import { toggleFullscreen } from './ui/fullscreen'
 import Home from './ui/Home'
 import Import from './ui/Import'
 import Library from './ui/Library'
@@ -94,6 +96,11 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
+      // Browsers do F11 themselves.
+      if (e.key === 'F11' && desktop()) {
+        e.preventDefault()
+        return toggleFullscreen()
+      }
       if (t.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return
       if (e.code === 'Space' && !t.closest('button, [role=slider]')) sourceActions.toggle()
       else if (e.key === 'ArrowRight' && e.shiftKey) sourceActions.next()
@@ -101,6 +108,7 @@ export default function App() {
       else if (e.key === 'ArrowRight' && !t.closest('[role=slider]')) skipBy(10)
       else if (e.key === 'ArrowLeft' && !t.closest('[role=slider]')) skipBy(-10)
       else if (e.key.toLowerCase() === 'l') void usePlayer.getState().toggleLike()
+      else if (e.key.toLowerCase() === 'f' && !e.repeat) toggleFullscreen()
       else return
       e.preventDefault()
     }
