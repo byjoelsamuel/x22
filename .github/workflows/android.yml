@@ -1,4 +1,4 @@
-# Builds the Android and Windows apps. Keep this file's name: Android's version code is this
+# Builds the Android, Windows and Samsung TV apps. Keep this file's name: Android's version code is this
 # workflow's run number, and a renamed workflow starts again at 1, which phones refuse to install.
 name: Apps
 
@@ -7,7 +7,7 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
-    paths: ['web/**', 'desktop/**', '.github/workflows/android.yml', '.github/releases/**']
+    paths: ['web/**', 'desktop/**', 'tv/**', '.github/workflows/android.yml', '.github/releases/**']
   workflow_dispatch:
     inputs:
       tag:
@@ -170,9 +170,33 @@ jobs:
           path: desktop/dist/x22-windows.exe
           if-no-files-found: error
 
+  # Not signed: a Samsung TV only takes an app signed with its owner's own certificate.
+  tv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            tv/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+        working-directory: tv
+      - run: npm run build
+        working-directory: tv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x22-tv
+          path: tv/out/x22-tv.wgt
+          if-no-files-found: error
+
   # Runs no project code and no third-party actions, so nothing else ever holds write access.
   publish:
-    needs: [apk, windows]
+    needs: [apk, windows, tv]
     if: needs.apk.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -191,9 +215,13 @@ jobs:
         with:
           name: x22-windows
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: x22-tv
+          path: dist
       - name: Publish release
         run: |
-          FILES=(dist/x22-android.apk dist/x22-windows.exe)
+          FILES=(dist/x22-android.apk dist/x22-windows.exe dist/x22-tv.wgt)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber
           else
