@@ -7,7 +7,9 @@ import DitherImage from './DitherImage'
 import { useSwipe } from './gestures'
 import { haptic } from '../native/haptics'
 import { fmtTime } from './format'
+import FullscreenButton from './FullscreenButton'
 import { IconBackward, IconDown, IconForward, IconLyrics, IconMore, IconPauseBig, IconPlayBig } from './icons'
+import Lyrics from './Lyrics'
 import PlayerMenu from './PlayerMenu'
 import { Keys, Turntable } from './Vinyl'
 import './player.css'
@@ -154,6 +156,9 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
   const [menu, setMenu] = useState<DOMRect | null>(null)
   const [scrub, setScrub] = useState<number | null>(null)
   const vinyl = useSettings((s) => s.vinyl)
+  const words = useSettings((s) => s.vinyl && s.vinylLyrics)
+  // Beside the record there is room for the lyrics. Otherwise they are a screen of their own.
+  const showLyrics = vinyl ? () => useSettings.setState({ vinylLyrics: !words }) : onLyrics
   const g = useGestures()
   const [dy, setDy] = useState(0)
   const swipe = useSwipe(
@@ -174,7 +179,7 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
   return (
     <>
       <div
-        className={`np ${vinyl ? 'vinyl' : ''}`}
+        className={`np ${vinyl ? 'vinyl' : ''} ${words && np ? 'with-words' : ''}`}
         role="dialog"
         aria-label="Now playing"
         style={dy ? { transform: `translateY(${dy}px)`, opacity: 1 - dy / 600, transition: 'none' } : undefined}
@@ -193,7 +198,8 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
           </button>
           {np && (
             <>
-              <button className="icon-btn" onClick={onLyrics} aria-label="Lyrics">
+              <FullscreenButton />
+              <button className={`icon-btn ${words ? 'on' : ''}`} onClick={showLyrics} aria-label="Lyrics" aria-pressed={vinyl ? words : undefined}>
                 <IconLyrics width={28} height={28} />
               </button>
               <button className="icon-btn" onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())} aria-label="More">
@@ -228,6 +234,20 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
             <div className="np-meta">
               <h1 className="np-title">{np.title}</h1>
               <p className="np-artist">{np.artist}</p>
+              {words && (
+                <div className="np-words" data-no-swipe>
+                  <Lyrics
+                    key={`${np.title}\n${np.artist}`}
+                    title={np.title}
+                    artist={np.artist}
+                    album={np.album}
+                    duration={np.duration}
+                    time={np.time}
+                    playing={np.playing}
+                    onSeek={np.canSeek ? sourceActions.seek : undefined}
+                  />
+                </div>
+              )}
               {(np.error ?? np.notice) && <p className={`np-status ${np.error ? 'error' : ''}`}>{np.error ?? np.notice}</p>}
             </div>
 
@@ -254,7 +274,7 @@ export default function NowPlaying({ onClose, onLyrics }: { onClose: () => void;
           <NothingOn />
         )}
       </div>
-      {menu && np && <PlayerMenu np={np} from={menu} onLyrics={onLyrics} onClose={() => setMenu(null)} />}
+      {menu && np && <PlayerMenu np={np} from={menu} onLyrics={showLyrics} onClose={() => setMenu(null)} />}
     </>
   )
 }

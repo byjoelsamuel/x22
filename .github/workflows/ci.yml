@@ -40,3 +40,26 @@ jobs:
           cache-dependency-path: uploader/package-lock.json
       - run: npm ci
       - run: npm test
+
+  tv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            tv/package-lock.json
+      # The TV app is built from web/'s code too.
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+        working-directory: tv
+      - run: npm run lint
+        working-directory: tv
+      - run: npm test
+        working-directory: tv
+      - run: npm run build
+        working-directory: tv

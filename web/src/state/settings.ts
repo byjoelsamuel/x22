@@ -49,6 +49,8 @@ export interface SettingsState {
   background: string | null
   /** The player as a turntable. */
   vinyl: boolean
+  /** In vinyl mode, lyrics take the title's place. */
+  vinylLyrics: boolean
   /** What the record is pressed in. */
   record: 'black' | 'theme' | 'cover'
   /** Bar visualizer in the player and on the widget. */
@@ -103,6 +105,7 @@ export const useSettings = create<SettingsState>()(
       colour: null,
       background: null,
       vinyl: false,
+      vinylLyrics: false,
       record: 'black',
       covers: 'original',
       dynamicColor: true,

@@ -10,6 +10,7 @@ import { activeFilters, currentMode, effectivePreamp, SOUND_MODES, useSettings }
 import DitherImage from './DitherImage'
 import EqCurve from './EqCurve'
 import { fmtDb } from './format'
+import FullscreenButton from './FullscreenButton'
 import InstallHint from './InstallHint'
 import Screen from './Screen'
 import SourceChip from './SourceChip'
@@ -61,6 +62,7 @@ export default function Home({ onOpenPlayer }: { onOpenPlayer?: () => void }) {
         <span className="home-head-right">
           <SourceChip />
           {badge && <span className={`badge badge-${badge.tier}`}>{badge.label}</span>}
+          <FullscreenButton />
         </span>
       }
     >

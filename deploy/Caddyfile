@@ -2,7 +2,7 @@
 #
 #   /          the x22 app (PWA)
 #   /rest/*    → Navidrome (Subsonic API, same origin = no CORS, no mixed content)
-#   /api/*     → x22 uploader
+#   /api/*     → x22 uploader, and signing in on a TV (/api/tv)
 {
 	# Clients that connect by IP send no SNI; serve the mkcert cert to them.
 	default_sni {$SITE_NAME:192.168.0.100}
@@ -48,5 +48,13 @@ https:// {
 }
 
 http:// {
-	redir https://{host}:{$HTTPS_PORT:443}{uri} permanent
+	# A TV can't install the mkcert certificate, so it asks for its sign-in here. The phone
+	# approves it over HTTPS, so a password never travels this way.
+	@tv path /api/tv/start /api/tv/poll
+	handle @tv {
+		reverse_proxy uploader:4600
+	}
+	handle {
+		redir https://{host}:{$HTTPS_PORT:443}{uri} permanent
+	}
 }

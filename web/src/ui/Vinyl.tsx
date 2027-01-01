@@ -247,12 +247,12 @@ export function Turntable({ np, gestures, scrub, onScrub }: Omit<RecordProps, 'n
 export function Keys({ np }: { np: NowPlayingView }) {
   return (
     <div className="keys">
+      <button className="key" onClick={sourceActions.prev} aria-label="Previous">
+        <IconPrev />
+      </button>
       <button className={`key key-play ${np.playing ? 'down' : ''} ${np.buffering && np.playing ? 'pulse' : ''}`} onClick={sourceActions.toggle} aria-label={np.playing ? 'Pause' : 'Play'}>
         <i className="led" />
         {np.playing ? <IconPause /> : <IconPlay />}
-      </button>
-      <button className="key" onClick={sourceActions.prev} aria-label="Previous">
-        <IconPrev />
       </button>
       <button className="key" onClick={sourceActions.next} aria-label="Next">
         <IconNext />

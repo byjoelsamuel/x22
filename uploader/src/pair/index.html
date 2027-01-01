@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>x22 on your TV</title>
+    <link rel="stylesheet" href="/api/tv/page.css" />
+    <script src="/api/tv/page.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>x22 on your TV</h1>
+      <form id="form">
+        <label>
+          Code on the TV
+          <input id="code" name="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
+        </label>
+        <p class="hint">Only carry on if your own TV shows this code.</p>
+        <button id="known" type="button" hidden></button>
+        <div id="login">
+          <label>Navidrome username<input id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
+          <label>Password<input id="password" name="password" type="password" autocomplete="current-password" /></label>
+          <button type="submit">Sign in on the TV</button>
+        </div>
+        <button id="other" type="button" class="plain" hidden>Use another account</button>
+      </form>
+      <p id="message" role="status"></p>
+    </main>
+  </body>
+</html>

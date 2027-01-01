@@ -55,8 +55,9 @@ function savedBounds() {
 function start() {
   protocol.handle('x22', (req) => serve(root, req.url))
 
-  // x22 needs no camera, microphone, location or the like. Reaching a server at home is the exception.
-  const allowed = new Set(['local-network-access', 'local-network', 'loopback-network'])
+  // x22 needs no camera, microphone, location or the like. Reaching a server at home and
+  // filling the screen are the exceptions.
+  const allowed = new Set(['fullscreen', 'local-network-access', 'local-network', 'loopback-network'])
   session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(allowed.has(permission)))
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed.has(permission))
 

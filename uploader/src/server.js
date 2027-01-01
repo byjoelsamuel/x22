@@ -14,6 +14,7 @@ import Busboy from 'busboy'
 import { parseFile } from 'music-metadata'
 import { extensionOf, safeJoin, targetPath } from './paths.js'
 import { createYoutube, YoutubeError } from './youtube.js'
+import { createPairing } from './pair.js'
 
 const env = process.env
 const config = {
@@ -53,6 +54,13 @@ async function checkAuth(req) {
   }
   const key = JSON.stringify([u, t, s]) // unambiguous, unlike joining with a separator
   if ((verified.get(key) ?? 0) > Date.now()) return { ok: true, user: u }
+  const asked = await askNavidrome(u, t, s)
+  if (asked.ok) remember(key)
+  return asked
+}
+
+/** Does Navidrome know this login? */
+async function askNavidrome(u, t, s) {
   const q = new URLSearchParams({ u, t, s, v: '1.16.1', c: 'x22-uploader', f: 'json' })
   try {
     const res = await fetch(`${config.navidrome}/rest/ping?${q}`, { signal: AbortSignal.timeout(5000) })
@@ -61,7 +69,6 @@ async function checkAuth(req) {
   } catch {
     return { ok: false, status: 502, message: 'Cannot reach Navidrome' }
   }
-  remember(key)
   return { ok: true, user: u }
 }
 
@@ -202,6 +209,32 @@ async function handleYoutube(req, res, url) {
   }
 }
 
+// ── Signing in on a TV ──────────────────────────────────────────────────
+const pairing = createPairing({
+  navidrome: config.navidrome,
+  verify: ({ user, token, salt }) => askNavidrome(user, token, salt),
+})
+
+async function handleTv(req, res, url) {
+  const page = req.method === 'GET' && pairing.page(url.pathname)
+  if (page) {
+    res.writeHead(200, { 'Content-Type': page[0], 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' })
+    return res.end(page[1])
+  }
+  const step = req.method === 'POST' && url.pathname.slice('/api/tv/'.length)
+  if (!['start', 'poll', 'approve'].includes(step)) return json(res, 404, { error: 'Not found' })
+  // The TV app has no web address of its own. It proves itself with its secret instead.
+  if (step !== 'approve') res.setHeader('Access-Control-Allow-Origin', '*')
+  // Only this homelab's own page can send JSON, so no other website can approve a TV for you.
+  else if (!req.headers['content-type']?.startsWith('application/json')) return json(res, 415, { error: 'Expected JSON' })
+  try {
+    const body = step === 'start' ? {} : await readJson(req, 4096)
+    return json(res, ...(await pairing[step](body ?? {})))
+  } catch (e) {
+    return json(res, e instanceof YoutubeError ? e.status : 500, { error: e instanceof YoutubeError ? e.message : 'Something went wrong' })
+  }
+}
+
 // ── Server ──────────────────────────────────────────────────────────────
 async function handle(req, res) {
   cors(req, res)
@@ -220,6 +253,7 @@ async function handle(req, res) {
       youtube: youtube.configured,
     })
   }
+  if (url.pathname === '/api/tv' || url.pathname.startsWith('/api/tv/')) return handleTv(req, res, url)
   const isUpload = req.method === 'POST' && url.pathname === '/api/upload'
   if (!isUpload && !url.pathname.startsWith('/api/youtube/')) return json(res, 404, { error: 'Not found' })
 
