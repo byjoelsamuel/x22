@@ -5,7 +5,7 @@
 <h1 align="center">x22</h1>
 
 <p align="center">
-  A music player with a 10-band EQ, IEM tuning and a dithered pastel look, for Android, Windows and the browser.
+  A music player with a 10-band EQ, IEM tuning and a dithered pastel look, for Android, Windows, Samsung TVs and the browser.
 </p>
 
 <p align="center">
@@ -14,6 +14,9 @@
   </a>
   <a href="https://github.com/byjoelsamuel/x22/releases/latest/download/x22-windows.exe">
     <img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows-bfe3d0?style=for-the-badge&labelColor=fff1ba" />
+  </a>
+  <a href="tv/README.md">
+    <img alt="Get it on a Samsung TV" src="https://img.shields.io/badge/Get%20it-Samsung%20TV-f6c6d0?style=for-the-badge&labelColor=fff1ba" />
   </a>
   <br/>
   <sub><a href="https://github.com/byjoelsamuel/x22/releases">All releases</a></sub>
@@ -48,6 +51,10 @@
 2. Connect to your Navidrome with the address you use in the browser, e.g. `http://192.168.0.100:4533`.
 
 It plays your homelab in lossless with the EQ, and your keyboard's media keys work. Importing songs goes through the homelab's `https://` address instead, which needs the [mkcert CA](deploy/certs/README.md) on the PC.
+
+## Samsung TV app
+
+For 2024 and newer Samsung TVs. It plays your homelab and works with the remote. Loading it takes a free Samsung certificate: see [the TV guide](tv/README.md).
 
 ## Set up the homelab (optional)
 
@@ -113,7 +120,8 @@ UPLOADER_URL=http://192.168.0.100:4600
 | `npm run dev` | Dev server on your LAN |
 | `cd desktop && npm install && npm start` | The Windows app, from source |
 | `cd desktop/media && cargo build --release` | The helper that follows other players (Windows only) |
-| `npm test` | Unit tests (web: Vitest, uploader: `node --test`) |
+| `cd tv && npm install && npm run dev` | The Samsung TV app in a browser (needs `npm install` in `web` too) |
+| `npm test` | Unit tests (web and tv: Vitest, uploader: `node --test`) |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build + service worker |
 | `python3 scripts/make-icon.py` | Regenerate the dithered icons (`--android <res>` for Android) |
@@ -121,7 +129,7 @@ UPLOADER_URL=http://192.168.0.100:4600
 <details>
 <summary><b>Publishing a release</b></summary>
 
-Add `.github/releases/vX.Y.Z.md`, then push the tag `vX.Y.Z`. CI builds the signed APK and the Windows installer and publishes them. Signing needs four repository secrets, created once:
+Add `.github/releases/vX.Y.Z.md`, then push the tag `vX.Y.Z`. CI builds the signed APK, the Windows installer and the TV app and publishes them. Signing needs four repository secrets, created once:
 
 ```bash
 keytool -genkey -v -keystore x22.jks -alias x22 -keyalg RSA -keysize 2048 -validity 10000
