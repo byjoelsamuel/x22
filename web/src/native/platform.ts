@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import type { ExternalAction, ExternalState } from './external'
 
 /** True inside the Android APK (Capacitor), false in the browser / PWA. */
 export const isNative = () => Capacitor.isNativePlatform()
@@ -10,6 +11,14 @@ export interface DesktopBridge {
   download(o: { url: string; sha256: string | null; size: number }): Promise<void>
   install(): Promise<void>
   onProgress(cb: (fraction: number) => void): () => void
+  /** What other apps are playing, from Windows' own media controls. */
+  media: {
+    /** Starts following. Null when this computer can't. */
+    start(): Promise<ExternalState | null>
+    control(o: { action: ExternalAction; position?: number }): Promise<boolean>
+    open(): Promise<void>
+    onState(cb: (s: ExternalState) => void): void
+  }
 }
 
 /** Set inside the Windows app, null everywhere else. */

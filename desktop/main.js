@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serve } from './files.js'
+import { followMedia } from './media.js'
 import { downloadUpdate, startInstaller } from './update.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -20,6 +21,14 @@ protocol.registerSchemesAsPrivileged([
 app.commandLine.appendSwitch('disable-component-update') // nothing x22 uses
 app.setAppUserModelId('dev.x22.player') // names x22 in Windows' media controls and taskbar
 let win = null
+
+// Reads and controls whatever other apps are playing: desktop/media. Only exists for Windows.
+const helper = app.isPackaged
+  ? [join(process.resourcesPath, 'x22-media.exe')]
+  : process.env.X22_MEDIA // a stand-in, for trying it on other computers
+    ? ['node', process.env.X22_MEDIA]
+    : [join(here, 'media/target/release/x22-media.exe')]
+const canFollow = existsSync(helper.at(-1))
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
@@ -112,6 +121,16 @@ function start() {
     await startInstaller(updates)
     app.quit()
   })
+
+  let media = null
+  handle('media-start', () => {
+    if (!canFollow) return null
+    media ??= followMedia(helper[0], helper.slice(1), (state) => win?.webContents.send('media-state', state))
+    return media.state()
+  })
+  handle('media-control', (o) => media?.control(o) ?? false)
+  handle('media-open', () => shell.openExternal('https://music.youtube.com/'))
+  app.on('will-quit', () => media?.stop())
 
   void win.loadURL(`${ORIGIN}/`)
 }

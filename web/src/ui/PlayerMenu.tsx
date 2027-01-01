@@ -5,7 +5,7 @@ import { usePlayer } from '../state/player'
 import { toggleCovers, useSettings } from '../state/settings'
 import type { NowPlayingView } from '../state/source'
 import { useSwipe } from './gestures'
-import { IconBack, IconCheck, IconChevron, IconHeart, IconLyrics, IconMoon, IconPicture, IconQueue, IconRepeat, IconShuffle } from './icons'
+import { IconAlbum, IconBack, IconCheck, IconChevron, IconHeart, IconLyrics, IconMoon, IconPicture, IconQueue, IconRepeat, IconShuffle } from './icons'
 import TrackList from './TrackList'
 import Visualizer from './Visualizer'
 
@@ -28,7 +28,7 @@ interface Props {
 /** Everything the player can do that isn't on its face, as a small pop-up menu. */
 export default function PlayerMenu({ np, from, onLyrics, onClose }: Props) {
   const p = usePlayer()
-  const covers = useSettings((s) => s.covers)
+  const { covers, vinyl, set } = useSettings()
   const [view, setView] = useState<'main' | 'sleep' | 'queue'>('main')
   const [, tick] = useState(0)
   useBack(true, onClose)
@@ -104,6 +104,7 @@ export default function PlayerMenu({ np, from, onLyrics, onClose }: Props) {
             <Item icon={<IconMoon />} label="Sleep timer" value={sleepLeft} more onClick={() => setView('sleep')} />
             <hr />
             <Item icon={<IconPicture />} label="Original cover" value={covers === 'original' ? <IconCheck /> : ''} pressed={covers === 'original'} onClick={toggleCovers} />
+            <Item icon={<IconAlbum />} label="Vinyl mode" value={vinyl ? <IconCheck /> : ''} pressed={vinyl} onClick={() => set({ vinyl: !vinyl })} />
             {np.badge && <p className="np-pop-note">{[np.badge.label, outRate && `${outRate / 1000} kHz output`].filter(Boolean).join(' · ')}</p>}
           </>
         )}

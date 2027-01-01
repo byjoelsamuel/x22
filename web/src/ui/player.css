@@ -114,7 +114,8 @@
     row-gap: clamp(4px, 2vh, 20px);
     padding: calc(var(--pad) + var(--sa-top)) calc(clamp(24px, 4vw, 60px) + var(--sa-right)) calc(var(--pad) + var(--sa-bottom)) calc(clamp(24px, 4vw, 60px) + var(--sa-left));
   }
-  .np > .np-top, .np > .np-meta, .np > .np-controls, .np > .np-seek { grid-column: 2; }
+  .np > * { grid-column: 2; }
+  .np > .np-bg { grid-column: auto; }
   .np > .np-art-wrap { grid-column: 1; grid-row: 1 / -1; align-self: center; width: var(--art); height: var(--art); }
   .np-top { margin-top: -8px; }
   .np-title { font-size: clamp(22px, 8vh, 44px); }

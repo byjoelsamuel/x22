@@ -9,7 +9,7 @@ vi.mock('@capacitor/core', () => ({
 }))
 import { applyExternalState, positionNow, useExternal, type ExternalState } from '../native/external'
 import { usePlayer } from './player'
-import { pickSource, sourceActions, useNowPlaying, useSource, type PickInput } from './source'
+import { bindTurns, pickSource, sourceActions, useNowPlaying, useSource, type PickInput } from './source'
 
 const base: PickInput = { x22Playing: false, x22HasTrack: false, extPlaying: false, extActive: false, pinned: null, last: 'x22' }
 
@@ -100,5 +100,34 @@ describe('routing', () => {
       duration: 258,
       badge: { label: 'YOUTUBE MUSIC', tier: 'lossy' },
     })
+  })
+})
+
+describe('taking turns on Windows', () => {
+  const other = (playing: boolean) => applyExternalState({ active: true, app: 'Chrome', title: 'Song', playing })
+  let stop = () => {}
+  beforeEach(() => {
+    control.mockClear()
+    usePlayer.setState({ playing: false })
+    other(false)
+    useExternal.setState({ available: true })
+    stop = bindTurns()
+    return () => stop()
+  })
+
+  test('starting x22 pauses the other app', () => {
+    other(true)
+    usePlayer.setState({ playing: true })
+    expect(control).toHaveBeenCalledWith({ action: 'pause', position: undefined })
+  })
+
+  test('starting the other app pauses x22, and changing songs there does not start a fight', () => {
+    const toggle = vi.fn(() => usePlayer.setState({ playing: false }))
+    usePlayer.setState({ playing: true, toggle })
+    other(true)
+    expect(toggle).toHaveBeenCalledTimes(1)
+    other(true)
+    expect(toggle).toHaveBeenCalledTimes(1)
+    expect(control).not.toHaveBeenCalled()
   })
 })

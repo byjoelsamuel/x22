@@ -93,7 +93,7 @@
   transition: transform 0.2s, background 0.2s;
 }
 .switch.on { background: var(--lav); }
-.switch.on span { transform: translateX(18px); background: #1a1626; }
+.switch.on span { transform: translateX(18px); background: var(--on-lav); }
 
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: -6px calc(-1 * var(--card-pad, var(--edge))); padding: 6px var(--card-pad, var(--edge)); }
 .chips::-webkit-scrollbar { display: none; }
@@ -106,7 +106,7 @@
   cursor: pointer;
   font-size: 14px;
 }
-.chip.on { background: var(--lav); color: #1a1626; border-color: var(--lav); }
+.chip.on { background: var(--lav); color: var(--on-lav); border-color: var(--lav); }
 .chip-add { border-style: dashed; color: var(--muted); }
 .preset-name .search { flex: 1; min-width: 0; }
 
@@ -164,7 +164,7 @@ img.hero-art, img.tile-art, img.detail-art { object-fit: cover; }
 .empty { text-align: center; padding: 24px 0; }
 .row-start { display: flex; gap: 8px; align-items: center; }
 .pill { min-height: 44px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
-.pill-on { background: var(--lav); color: #1a1626; border-color: var(--lav); }
+.pill-on { background: var(--lav); color: var(--on-lav); border-color: var(--lav); }
 .file-pill { justify-self: start; }
 .select {
   font: inherit;
@@ -341,7 +341,7 @@ img.hero-art, img.tile-art, img.detail-art { object-fit: cover; }
 .source-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 12px; font-family: var(--mono); }
 .source-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lav); }
 .source-dot.ext { background: var(--accent); }
-.chip.on .source-dot { background: #1a1626; }
+.chip.on .source-dot { background: var(--on-lav); }
 .eq-hint { margin: 0; }
 
 /* ── Playlist import ─────────────────────────────── */
@@ -430,6 +430,17 @@ img.hero-art, img.tile-art, img.detail-art { object-fit: cover; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ── Colours ─────────────────────────────────────── */
+.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 12px 6px; }
+.look { display: grid; justify-items: center; gap: 6px; padding: 2px 0; border: 0; background: none; font-size: 12px; color: var(--muted); cursor: pointer; }
+.look-dot { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: linear-gradient(135deg, var(--look-bg) 50%, var(--look-accent) 50%); outline: 2px solid transparent; outline-offset: 3px; transition: outline-color 0.2s, transform 0.12s; }
+.look:active .look-dot { transform: scale(0.92); }
+.look[aria-checked='true'] { color: var(--text); }
+.look[aria-checked='true'] .look-dot { outline-color: var(--lav); }
+.colour-well { position: relative; flex: none; width: 46px; height: 28px; border-radius: 99px; border: 1px solid var(--line); overflow: hidden; cursor: pointer; }
+.colour-well:focus-within { outline: 2px solid var(--lav); outline-offset: 2px; }
+.colour-well input { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); padding: 0; border: 0; opacity: 0; cursor: pointer; }
 
 /* ── Playback check ──────────────────────────────── */
 .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

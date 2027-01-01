@@ -126,6 +126,9 @@ jobs:
         working-directory: desktop
       - run: npm test
         working-directory: desktop
+      # The small helper that follows YouTube Music and other players.
+      - run: cargo test --locked && cargo build --release --locked
+        working-directory: desktop/media
 
       # Same version rule as the APK. The tag's shape and its notes are checked by the apk job.
       - name: Build the installer
@@ -139,7 +142,7 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           npx electron-builder --win --publish never -c.extraMetadata.version="$VERSION"
 
-      # Install it like a person would, then connect, play, skip, close, reopen.
+      # Install it like a person would, then connect, play, skip, follow a song in Edge, close, reopen.
       - name: Try the installed app
         shell: pwsh
         working-directory: desktop

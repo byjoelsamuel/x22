@@ -3,6 +3,7 @@ import { useAuth } from './state/auth'
 import { bindBackButton, useBack } from './state/back'
 import { bindPlayer, usePlayer } from './state/player'
 import { useSettings } from './state/settings'
+import { skipBy, sourceActions } from './state/source'
 import { TabContext } from './state/tabs'
 import { useUi } from './state/ui'
 import './ui/app.css'
@@ -15,10 +16,10 @@ import Library from './ui/Library'
 import LyricsScreen from './ui/LyricsScreen'
 import MiniPlayer from './ui/MiniPlayer'
 import Nav, { type TabId } from './ui/Nav'
-import { desktop } from './native/platform'
 import NowPlaying from './ui/NowPlaying'
 import Onboarding from './ui/Onboarding'
 import Settings from './ui/Settings'
+import { useTheme } from './ui/theme'
 import { useEdgeBack } from './ui/useEdgeBack'
 import { useLeaving } from './ui/useLeaving'
 
@@ -34,7 +35,7 @@ function TabView({ active, visit, reset, children }: { active: boolean; visit: n
 
 export default function App() {
   const connected = useAuth((s) => !!s.creds)
-  const theme = useSettings((s) => s.theme)
+  const { theme, colour, background } = useTheme()
   const edgeToEdge = useSettings((s) => s.edgeToEdge)
   const onboarded = useSettings((s) => s.onboarded)
   const connectOpen = useUi((s) => s.connectOpen)
@@ -60,9 +61,6 @@ export default function App() {
   const tabInfo = (id: TabId) => ({ active: tab === id, visit: visits[id] ?? 0, reset: resets[id] ?? 0 })
 
   useEffect(() => {
-    void desktop()?.setTheme(theme) // the title bar follows
-    if (theme === 'system') document.documentElement.removeAttribute('data-theme')
-    else document.documentElement.dataset.theme = theme
     // The browser / iPhone status bar takes the page's background colour.
     const paint = () => {
       const bg = playerOpen ? '#15161d' : getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
@@ -72,7 +70,7 @@ export default function App() {
     const light = window.matchMedia?.('(prefers-color-scheme: light)')
     light?.addEventListener('change', paint)
     return () => light?.removeEventListener('change', paint)
-  }, [theme, playerOpen])
+  }, [theme, colour, background, playerOpen])
 
   // Drives the --sa-top override in index.css. An attribute rather than an inline style
   // because the native shell writes the raw insets inline, and inline always wins.
@@ -97,13 +95,12 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (t.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return
-      const p = usePlayer.getState()
-      if (e.code === 'Space' && !t.closest('button, [role=slider]')) p.toggle()
-      else if (e.key === 'ArrowRight' && e.shiftKey) p.next()
-      else if (e.key === 'ArrowLeft' && e.shiftKey) p.prev()
-      else if (e.key === 'ArrowRight' && !t.closest('[role=slider]')) p.seek(p.time + 10)
-      else if (e.key === 'ArrowLeft' && !t.closest('[role=slider]')) p.seek(p.time - 10)
-      else if (e.key.toLowerCase() === 'l') void p.toggleLike()
+      if (e.code === 'Space' && !t.closest('button, [role=slider]')) sourceActions.toggle()
+      else if (e.key === 'ArrowRight' && e.shiftKey) sourceActions.next()
+      else if (e.key === 'ArrowLeft' && e.shiftKey) sourceActions.prev()
+      else if (e.key === 'ArrowRight' && !t.closest('[role=slider]')) skipBy(10)
+      else if (e.key === 'ArrowLeft' && !t.closest('[role=slider]')) skipBy(-10)
+      else if (e.key.toLowerCase() === 'l') void usePlayer.getState().toggleLike()
       else return
       e.preventDefault()
     }

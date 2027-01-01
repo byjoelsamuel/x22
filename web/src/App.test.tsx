@@ -117,6 +117,21 @@ test('the player keeps its extras in a menu, and back closes one layer at a time
   expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy()
 })
 
+test('vinyl mode turns the player into a turntable, and stays on', () => {
+  openPlayer()
+  fireEvent.click(screen.getByRole('button', { name: 'More' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Vinyl mode' }))
+  expect(document.querySelector('.deck .record')).toBeTruthy()
+  for (const name of ['Play', 'Previous', 'Next']) expect(screen.getByRole('button', { name })).toBeTruthy()
+  expect(screen.getByRole('slider', { name: 'Seek' })).toBeTruthy()
+
+  // With nothing playing the deck is empty, not a blank screen.
+  act(() => usePlayer.setState({ queue: [], index: -1, playing: false }))
+  expect(document.querySelector('.deck .record')).toBeNull()
+  expect(screen.getByText('Nothing on')).toBeTruthy()
+  act(() => useSettings.setState({ vinyl: false }))
+})
+
 test('album covers are the real ones by default, and one setting changes them everywhere', () => {
   openPlayer()
   expect(useSettings.getState().covers).toBe('original')

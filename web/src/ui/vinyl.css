@@ -1,0 +1,119 @@
+/* ── Vinyl mode ──────────────────────────────────────
+   The player as a turntable. --d is the record's diameter and everything is sized from it.
+   The numbers match ui/turntable.ts and the drawing in Vinyl.tsx (1000 units = --d). */
+.np.vinyl { --x: 0px; row-gap: clamp(10px, 2.4vh, 26px); }
+.np.vinyl .np-art-wrap { cursor: default; display: flex; align-items: center; justify-content: flex-end; }
+.deck { --d: 320px; position: relative; flex: none; width: calc(var(--x) + 1.12 * var(--d)); height: var(--d); margin-right: -14px; }
+/* Upright: as big as fits, running off the left of the screen. */
+@supports (width: 1cqw) { .deck { --d: min(100cqh, 128cqw); } }
+
+.platter, .lp .record, .spindle { position: absolute; top: 0; left: var(--x); width: var(--d); height: var(--d); border-radius: 50%; }
+.platter { background-color: #232327; box-shadow: 0 0 0 calc(0.008 * var(--d)) #0c0c0e, 0 24px 60px rgb(0 0 0 / 0.5); opacity: 0.96; }
+.spindle { top: calc(0.488 * var(--d)); left: calc(var(--x) + 0.488 * var(--d)); width: calc(0.024 * var(--d)); height: calc(0.024 * var(--d)); background: radial-gradient(circle at 35% 30%, #fff, #8d8f96 60%, #55575d); box-shadow: 0 2px 5px rgb(0 0 0 / 0.6); pointer-events: none; }
+
+.record { touch-action: none; cursor: grab; }
+.record:active { cursor: grabbing; }
+.record-disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  will-change: transform;
+  background:
+    radial-gradient(closest-side, transparent 97.5%, rgb(0 0 0 / 0.5) 98.5%),
+    radial-gradient(closest-side, rgb(0 0 0 / 0.35) 50%, transparent 50.6% 66%, rgb(0 0 0 / 0.3) 66.3% 66.9%, transparent 67.2% 81%, rgb(0 0 0 / 0.3) 81.3% 81.8%, transparent 82.1% 95%, rgb(0 0 0 / 0.25) 95.3%),
+    repeating-radial-gradient(closest-side, rgb(255 255 255 / 0.05) 0 0.35%, rgb(0 0 0 / 0.2) 0.7% 1.05%, rgb(255 255 255 / 0.05) 1.4%),
+    var(--record);
+}
+/* Light falls on the record from the room, so it stays put while the record turns. */
+.record-shine {
+  position: absolute;
+  inset: 1%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(from 20deg, transparent 0 4%, rgb(255 255 255 / 0.17) 10%, transparent 17% 50%, rgb(255 255 255 / 0.12) 58%, transparent 66%);
+  -webkit-mask: radial-gradient(closest-side, transparent 47%, #000 48%);
+  mask: radial-gradient(closest-side, transparent 47%, #000 48%);
+}
+.record-label { position: absolute; inset: 27.5%; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--dyn) 80%, #000); box-shadow: 0 0 0 calc(0.006 * var(--d)) rgb(0 0 0 / 0.55); }
+.record-label > .record-art { width: 100%; height: 100%; object-fit: cover; }
+.record-text { display: none; }
+.sleeve { display: none; }
+.lp { animation: lp-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes lp-in { from { opacity: 0; transform: translateX(-34%) rotate(-8deg); } }
+
+.arm-base, .arm { position: absolute; top: 0; left: var(--x); width: calc(1.12 * var(--d)); height: var(--d); overflow: visible; pointer-events: none; }
+.arm { transform-origin: 87.5% 11.5%; transition: transform 0.9s cubic-bezier(0.35, 0, 0.2, 1); filter: drop-shadow(-6px 10px 7px rgb(0 0 0 / 0.42)); }
+.arm.held { transition: none; }
+.arm-plate { fill: rgb(255 255 255 / 0.07); stroke: rgb(255 255 255 / 0.1); stroke-width: 3; }
+.arm-ring { fill: none; stroke: rgb(255 255 255 / 0.09); stroke-width: 3; }
+.arm-dark { fill: #1c1d21; stroke: #3a3c43; stroke-width: 3; }
+.arm-accent { fill: var(--lav); }
+.arm-grip { pointer-events: all; fill: none; stroke: transparent; stroke-width: 120; cursor: grab; touch-action: none; }
+
+.np.vinyl .np-meta { justify-items: start; text-align: left; }
+.np.vinyl .np-title, .np.vinyl .np-artist { max-width: 100%; }
+
+/* Play on the left, skip on the right. */
+.keys { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; }
+.key {
+  position: relative;
+  width: 78px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #0a0a0c;
+  border-radius: 18px;
+  background: linear-gradient(#36383f, #24252a);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 5px 0 #0e0e11, 0 12px 18px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+  transition: transform 0.09s ease, box-shadow 0.09s ease;
+}
+.key-play { width: 112px; }
+.key:active, .key.down { transform: translateY(3px); box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.5), 0 2px 0 #0e0e11, 0 5px 10px rgb(0 0 0 / 0.3); }
+.key:active { transform: translateY(5px); }
+.led { position: absolute; left: 14px; width: 7px; height: 7px; border-radius: 50%; background: rgb(255 255 255 / 0.16); transition: background 0.2s, box-shadow 0.2s; }
+.down .led { background: var(--lav); box-shadow: 0 0 10px 1px var(--lav); }
+
+.np-empty { display: grid; gap: 12px; justify-items: start; }
+.np-empty p { margin: 0; color: var(--muted); }
+
+/* Sideways and on computers: the sleeve lies beside the record. */
+@media (min-aspect-ratio: 5/4) {
+  .np.vinyl {
+    --pad: clamp(14px, 7vh, 80px);
+    --gap: clamp(18px, 3vw, 56px);
+    --side: clamp(178px, 27vw, 420px);
+    --edge-x: clamp(14px, 3vw, 60px);
+    --disc: min(calc(var(--vh) - var(--sa-top) - var(--sa-bottom) - 2 * var(--pad)), calc((100vw - var(--sa-left) - var(--sa-right) - 2 * var(--edge-x) - var(--gap) - var(--side)) / 2));
+    --x: calc(0.88 * var(--disc));
+    grid-template-columns: calc(2 * var(--disc)) var(--side);
+    column-gap: var(--gap);
+    padding-left: calc(var(--edge-x) + var(--sa-left));
+    padding-right: calc(var(--edge-x) + var(--sa-right));
+  }
+  .np.vinyl > .np-art-wrap { width: calc(2 * var(--disc)); height: var(--disc); justify-content: flex-start; }
+  .deck { --d: var(--disc); margin: 0; }
+  .sleeve { display: block; position: absolute; left: 1.5%; top: 2%; width: calc(0.96 * var(--d)); height: calc(0.96 * var(--d)); border-radius: calc(0.012 * var(--d)); object-fit: cover; transform: rotate(-3.5deg); box-shadow: 0 16px 44px rgb(0 0 0 / 0.5); }
+  /* The sleeve already shows the cover, so the label gets words. */
+  .record-label > .record-art { display: none; }
+  .record-text { height: 100%; display: grid; grid-template-rows: auto 1fr 1fr; justify-items: center; padding: 12% 11%; text-align: center; color: #17161c; font-size: calc(0.027 * var(--d)); line-height: 1.2; background: radial-gradient(closest-side, transparent 93%, rgb(0 0 0 / 0.25) 94% 95.5%, transparent 96.5%), var(--dyn); }
+  .record-text > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .record-text .dot { font-size: calc(0.05 * var(--d)); font-weight: 900; }
+  .record-text strong { align-self: end; padding-bottom: 14%; } /* clear of the spindle */
+  .record-text > :last-child { align-self: start; padding-top: 16%; }
+  @keyframes lp-in { from { opacity: 0; transform: translateX(-18%); } }
+  .np.vinyl .np-title { font-size: clamp(19px, 5.4vh, 38px); }
+  .np.vinyl .np-artist { font-size: clamp(15px, 3.8vh, 24px); }
+  .np-empty { grid-row: 2 / -1; align-content: center; }
+  .keys { grid-template-columns: 1.35fr 1fr 1fr; gap: 10px; }
+  .key { width: 100%; }
+}
+@media (min-aspect-ratio: 5/4) and (max-width: 960px) {
+  .np.vinyl .np-quality { visibility: hidden; width: 0; }
+  .key { height: 46px; border-radius: 15px; }
+  .led { left: 8px; top: 8px; width: 5px; height: 5px; }
+}
+/* Tablets and computers. */
+@media (min-width: 700px) and (min-height: 700px) { .key { height: 64px; border-radius: 22px; } }

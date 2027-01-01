@@ -7,11 +7,15 @@ files:
   - main.js
   - preload.cjs
   - files.js
+  - media.js
   - update.js
   - package.json
   - from: ../web/dist
     to: web
     filter: ['**/*', '!sw.js', '!workbox-*.js', '!manifest.webmanifest']
+extraResources:
+  - from: media/target/release/x22-media.exe
+    to: x22-media.exe
 electronLanguages: [en-US]
 # Lock down what the .exe can be told to do from the command line.
 electronFuses:
