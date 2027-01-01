@@ -30,7 +30,7 @@ Keep the certificate files and their password somewhere safe, and never put them
 
 ## 4. Load x22
 
-Download [x22-tv.wgt](https://github.com/byjoelsamuel/x22/releases/latest/download/x22-tv.wgt), open a terminal in that folder and run these one by one. The name for the last one is in the right-hand column of `sdb devices`.
+Download [x22-tv.wgt](https://github.com/byjoelsamuel/x22/releases/latest/download/x22-tv.wgt). In that folder, right-click and choose **Open in Terminal** (PowerShell), then run these one by one. The name for the last one is in the right-hand column of `sdb devices`.
 
 ```bash
 mkdir x22-tv
@@ -41,8 +41,10 @@ tar -xf x22-tv.wgt -C x22-tv
 ```
 
 ```bash
-tizen package -t wgt -s x22 -o . -- x22-tv
+tizen package -t wgt -s x22 -o "$PWD" -- "$PWD\x22-tv"
 ```
+
+If that warns `Not found tizen signature file`, the certificate profile isn't called `x22`.
 
 ```bash
 sdb devices
