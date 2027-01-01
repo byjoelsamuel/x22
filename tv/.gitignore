@@ -1,0 +1,11 @@
+node_modules/
+dist/
+out/
+# Samsung certificates never belong here
+*.p12
+*.crt
+*.pwd
+*.pri
+profiles.xml
+author-signature.xml
+signature*.xml
