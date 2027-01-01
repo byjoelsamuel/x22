@@ -65,9 +65,12 @@ export default function App() {
       const button = buttonFor(e)
       if (!button) return
       if (button === 'ok') {
-        // Holding OK must not press a button over and over.
-        if (e.repeat) e.preventDefault()
-        else if (!selected()) move('down')
+        // Pressed here, not left to the browser, which ignores some remotes' OK. Holding it presses once.
+        e.preventDefault()
+        if (e.repeat) return
+        const on = selected()
+        if (on) on.click()
+        else move('down')
         return
       }
       e.preventDefault()

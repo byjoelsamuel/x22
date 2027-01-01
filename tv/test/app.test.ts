@@ -1,4 +1,7 @@
 import fs from 'node:fs'
+import { act, cleanup, render } from '@testing-library/react'
+import { createElement } from 'react'
+import App from '../src/App'
 import { buttonFor } from '../src/remote'
 import { useNav } from '../src/nav'
 import { firstThatWorks, pairingBase } from '../src/SignIn'
@@ -9,6 +12,24 @@ describe('the remote', () => {
     expect([37, 38, 39, 40, 13, 10009, 10252, 427, 428].map(code)).toEqual(['left', 'up', 'right', 'down', 'ok', 'back', 'playpause', 'next', 'prev'])
     expect(buttonFor({ keyCode: 27, key: 'Escape' })).toBe('back')
     expect(buttonFor({ keyCode: 65, key: 'a' })).toBeUndefined()
+  })
+})
+
+describe('OK', () => {
+  it('presses the selected button, once however long it is held', () => {
+    vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('no route')))
+    const { container } = render(createElement(App))
+    const button = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Type it in instead')!
+    const clicks = vi.spyOn(button, 'click')
+    const ok = (repeat: boolean) => act(() => void button.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 13, repeat, bubbles: true, cancelable: true })))
+    button.focus()
+    ok(true)
+    expect(clicks).not.toHaveBeenCalled()
+    ok(false)
+    expect(clicks).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toContain('Password')
+    cleanup()
+    vi.unstubAllGlobals()
   })
 })
 
