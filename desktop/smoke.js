@@ -39,6 +39,7 @@ const OTHER_PLAYER = `<title>Other</title><audio src="/stream" loop></audio><scr
   m.setActionHandler('nexttrack', () => show('Another song'))
   a.play()
 </script>`
+let otherPlays = false
 const server = createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
   if (req.url === '/other') {
@@ -47,6 +48,7 @@ const server = createServer((req, res) => {
   }
   const method = new URL(req.url, 'http://x').pathname.split('/').pop().replace('.view', '')
   if (method === 'stream') {
+    if (req.headers.referer?.endsWith('/other')) otherPlays = true
     const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '')
     const from = range ? Number(range[1]) : 0
     const to = range?.[2] ? Number(range[2]) : wav.length - 1
@@ -64,11 +66,18 @@ const data = mkdtempSync(join(tmpdir(), 'x22-smoke-'))
 const go = join(data, 'go')
 let other = null
 /** Something else starts playing: Edge on Windows, a stand-in for the helper elsewhere. */
-function startOther() {
+async function startOther() {
   if (process.platform !== 'win32') return writeFileSync(go, '')
   const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles].map((dir) => join(dir ?? '', 'Microsoft/Edge/Application/msedge.exe')).find((f) => existsSync(f))
   if (!edge) throw new Error('Edge is missing')
   other = spawn(edge, [`--user-data-dir=${mkdtempSync(join(tmpdir(), 'x22-edge-'))}`, '--no-first-run', '--autoplay-policy=no-user-gesture-required', `http://127.0.0.1:${server.address().port}/other`], { stdio: 'ignore' })
+  // A fresh Edge can take a while to start. That time isn't x22's.
+  const began = Date.now()
+  while (!otherPlays) {
+    if (Date.now() - began > 60_000) throw new Error('Edge never started playing')
+    await sleep(250)
+  }
+  console.log(`Edge took ${((Date.now() - began) / 1000).toFixed(1)} s to start playing`)
 }
 let port = 9300 + Math.floor(Math.random() * 500)
 
@@ -166,7 +175,7 @@ try {
 
   // Another player starts: x22 pauses, shows it and controls it.
   const title = `document.querySelector('.np-title')?.textContent`
-  startOther()
+  await startOther()
   await x22.until('x22 to follow the other player', `${title} === 'Other song' && ${button('/^Pause$/')}`)
   await x22.until('x22 to pause', `navigator.mediaSession.playbackState === 'paused'`)
   await x22.until('its cover', `document.querySelector('.np-art')?.src?.startsWith('data:image/')`)
